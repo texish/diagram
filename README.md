@@ -7,6 +7,12 @@ entity-relationship diagrams.
 \use{diagram}
 ```
 
+It comes with texish. A project with a manifest names it, with the version that it is set with:
+
+```sh
+texish add diagram
+```
+
 ## Example
 
 ```texish

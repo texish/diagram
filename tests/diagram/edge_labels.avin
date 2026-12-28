@@ -1,8 +1,7 @@
-module tests.packages.listings
+module diagram
 
 // The label of an edge in a diagram, which has only the gap between two nodes to stand in.
-import tests.packages.diagrams.attempted
-import tests.packages.text.assertHas
+import texish.testing.{assertHas, attempt as attempted}
 
 // What is said of a label on the edge between two nodes `gap` apart.
 private saidOf(gap: int) -> Vector[string] =

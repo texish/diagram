@@ -1,12 +1,26 @@
-module tests.packages.diagrams
+module diagram
 
 // The `diagram` package, with its four drawings: where things are and how large, how the arrows between them go, and what is
 // said of a mistake. In the font of these tests every character is 6 wide, 8 high and 2 deep.
 import avin.math
-import tests.engine.assertNear
-import tests.typeset.Run
 import texish.lang.Value
 import texish.layout.Anchor
+
+import texish.testing.{
+  assertNear,
+  attempt as attempted,
+  close,
+  Diagram,
+  diagram,
+  diagramsOf,
+  Label,
+  near,
+  only,
+  Point as Spot,
+  refuses,
+  Run,
+  tone,
+}
 
 // The measures that these tests count with, in points.
 private val measures =

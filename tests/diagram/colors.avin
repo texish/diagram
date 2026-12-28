@@ -1,10 +1,9 @@
-module tests.packages.diagrams
+module diagram
 
 // The `diagram` package: its two colours come from the page and the pen it is drawn with, and its nodes are named
 // points that leave the commands of the document alone.
-import tests.engine.texts
-import tests.typeset.glyphsOf
 import texish.layout.Color
+import texish.testing.{attempt as attempted, diagram, glyphsOf, near, texts, tone}
 
 // All the text on the pages of a document that uses the package.
 private setText(source: string) -> string
