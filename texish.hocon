@@ -3,5 +3,5 @@ package {
   version = "1.0.0"
   license = "ISC"
   texish = "0.0.4"
-  description = "Boxes and the lines between them: flowcharts, automata, trees"
+  description = "Flowcharts, automata, trees, and other diagrams of boxes and lines"
 }
