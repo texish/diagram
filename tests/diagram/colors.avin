@@ -7,12 +7,12 @@ import texish.testing.{attempt as attempted, diagram, glyphsOf, near, texts, ton
 
 // All the text on the pages of a document that uses the package.
 private setText(source: string) -> string
-  val done = attempted(s"\\set raggedbottom {1}\n\\use{diagram}$source\n").sound
+  val done = attempted(s"\\raggedbottom\n\\usepackage{diagram}$source\n").sound
   done.pages.flatMap(page -> texts(page.box)).mkString("")
 
 // The ink and the fill of a thing drawn with some settings.
 private colorsWith(settings: string) -> (Color, Color)
-  val picture = diagram(raw"\use{diagram}" + settings + raw"\diagram{\node{a}{x}}")
+  val picture = diagram(raw"\usepackage{diagram}" + settings + raw"\diagram{\node{a}{x}}")
   (picture.strokes.head, picture.fills.head)
 
 // The ink and the fill the package takes on a page of a colour, with a pen of a colour.
@@ -43,23 +43,23 @@ givenColors() =
 @test("the middle of a node is a named point after it is drawn")
 nodePoint()
   assertEq(
-    setText(raw"\diagram{\node at:(30,40) {start}{S}\global\set q {\xof{(start)}}\global\set r {\yof{(start)}}}\the\q,\the\r"),
+    setText(raw"\diagram{\node[at=(30,40)]{start}{S}\global\set q {\xof{(start)}}\global\set r {\yof{(start)}}}\the\q,\the\r"),
     "30,40",
   )
 
 @test("a node with the name of a command leaves the command alone, and is still a point")
 nodeNamedAsCommand()
   val macros =
-    setText(raw"\def sum {SUM}\def to {TO}\diagram{\node{sum}{S}\node{to}{T}}[\sum|\to]")
+    setText(raw"\renewcommand{\sum}{SUM}\renewcommand{\to}{TO}\diagram{\node{sum}{S}\node{to}{T}}[\sum|\to]")
   if not (macros endsWith "[SUM|TO]") then fail(macros)
   val done =
     attempted(
-      raw"\use{diagram}\diagram{\node at:(0.68in,0.375in) {in}{standard input}}Then: $$n \in S$$"
+      raw"\usepackage{diagram}\diagram{\node[at=(0.68in,0.375in)]{in}{standard input}}Then: $$n \in S$$"
     )
   val symbol = done.sound.drawn.map(glyphsOf).mkString("")
   if (symbol contains "48.96") or not (symbol contains "n∈S") then fail(symbol)
   val point =
     setText(
-      raw"\diagram{\node at:(30,40) {in}{I}\node below:in {sum}{S}\global\set q {\xof{(in)}}}\the\q"
+      raw"\diagram{\node[at=(30,40)]{in}{I}\node[below=in]{sum}{S}\global\set q {\xof{(in)}}}\the\q"
     )
   if not (point endsWith "30") then fail(point)

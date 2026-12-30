@@ -33,7 +33,7 @@ private data Sheet(body: string, kind: string = "diagram", before: string = "")
 
 impl Sheet
   private written(more: string = "") -> string =
-    raw"\use{diagram}" + measures + before + "\\" + kind + " {" + body + more + "}"
+    raw"\usepackage{diagram}" + measures + before + "\\" + kind + "{" + body + more + "}"
 
   drawn -> Diagram = diagram(written())
   run -> Run = attempted(written()).sound
@@ -92,14 +92,14 @@ private warningsOf(body: string, kind: string = "diagram") -> Vector[string] =
 @test("a thing is as large as its words and the room around them, and no smaller than the least")
 nodeSizes()
   val sheet =
-    Sheet(raw"\node at:(0,0) {a}{x}\node at:(0,100) {b}{twenty characters ab}", "diagram equal:off")
+    Sheet(raw"\node[at=(0,0)]{a}{x}\node[at=(0,100)]{b}{twenty characters ab}", "diagram[equal=false]")
   assertPoints(
     sheet,
     ("(a.right)", 26.0, 0.0),
     ("(a.above)", 0.0, 15.0),
     ("(b.right)", 65.0, 100.0),
   )
-  val circle = Sheet(raw"\node shape:circle {c}{}")
+  val circle = Sheet(raw"\node[shape=circle]{c}{}")
   assertPoints(circle, ("(c.right)", 15.0, 0.0), ("(c.above)", 0.0, 15.0))
 
 @test("things of one shape in a drawing are as large as the largest of them")
@@ -115,21 +115,21 @@ sameSizes()
   assert(sheet.size("a") != sheet.size("d"))
   assertNear(sheet.size("a").0, 130.0, 0.01)
   // what is wide by itself makes the others no wider
-  val own = Sheet(raw"\node{a}{x}\node width:200 height:90 {b}{twenty characters ab}")
+  val own = Sheet(raw"\node{a}{x}\node[width=200, height=90]{b}{twenty characters ab}")
   assertSize(own.size("a"), 52.0, 30.0)
   assertSize(own.size("b"), 200.0, 90.0)
 
 @test("the states of an automaton are as large as the largest, an accepting one too")
 sameStates()
-  val sheet = Sheet(raw"\state{a}{x}\state accepting:on {b}{accepting}", "automaton")
+  val sheet = Sheet(raw"\state{a}{x}\state[accepting]{b}{accepting}", "automaton")
   assertAlike(sheet.size("a"), sheet.size("b"))
   assert(sheet.size("a").0 > 54.0)
 
 @test("the words of the things in a row stand on one baseline, whatever their letters and shapes")
 levelWords()
-  val garamond = raw"\typeface{ebgaramond}"
+  val garamond = raw"\setmainfont{EB Garamond}"
   val sheet = Sheet(
-    raw"\node{a}{gap}\node{b}{ace}\node shape:circle {c}{hill}\node shape:diamond {d}{$$x_j$$}\node{e}{$$\frac{1}{2}$$ y}",
+    raw"\node{a}{gap}\node{b}{ace}\node[shape=circle]{c}{hill}\node[shape=diamond]{d}{$$x_j$$}\node{e}{$$\frac{1}{2}$$ y}",
     before = garamond,
   )
   val feet = ["gap", "ace", "hill", "y"].map(word -> sheet.word(word).1)
@@ -141,7 +141,7 @@ levelWords()
 
 @test("a line ends at \\\\ in the words of a thing and of an arrow, and the lines are centered")
 linesOfWords()
-  val sheet = Sheet(raw"\node{a}{one \\ three}\node gap:90 {b}{x}\arrow[up \\ again]{a b}")
+  val sheet = Sheet(raw"\node{a}{one \\ three}\node[gap=90]{b}{x}\arrow[up \\ again]{a b}")
   // every letter is 6 wide
   middle(word: string) -> real = sheet.word(word).0 + 3.0 * real(word.charCount)
   val (one, three, x) = (sheet.word("one").1, sheet.word("three").1, sheet.word("x").1)
@@ -154,8 +154,8 @@ linesOfWords()
 
 @test("a thing beside another is so far from border to border, whatever the shapes")
 nodesBeside()
-  val sheet = Sheet(raw"\node at:(100,100) {a}{x}\node shape:circle below:a {b}{x}\node shape:diamond above:a gap:40 {c}{x}"
-    + raw"\node shape:parallelogram right:a {d}{x}\node shape:ellipse left:a gap:9 {e}{x}\node at:{(a.right 50)} {f}{x}")
+  val sheet = Sheet(raw"\node[at=(100,100)]{a}{x}\node[shape=circle, below=a]{b}{x}\node[shape=diamond, above=a, gap=40]{c}{x}"
+    + raw"\node[shape=parallelogram, right=a]{d}{x}\node[shape=ellipse, left=a, gap=9]{e}{x}\node[at=(a.right 50)]{f}{x}")
   for (from, to, gap) in [
     ("(a.below)", "(b.above)", 28.0),
     ("(a.above)", "(c.below)", 40.0),
@@ -175,12 +175,12 @@ following()
   assertPoints(Sheet(raw"\process{a}{x}\process{b}{x}", "flowchart"), ("(b)", 0.0, -58.0))
   assertPoints(Sheet(raw"\state{a}{x}\state{b}{x}", "automaton"), ("(b)", 58.0, 0.0))
   assertPoints(Sheet(raw"\entity{a}{x}\entity{b}{x}", "entitydiagram"), ("(b)", 80.0, 0.0))
-  val up = Sheet(raw"\node{a}{x}\node{b}{x}\node gap:5 {c}{x}", "diagram direction:above gap:10")
+  val up = Sheet(raw"\node{a}{x}\node{b}{x}\node[gap=5]{c}{x}", "diagram[direction=above, gap=10]")
   assertPoints(up, ("(b)", 0.0, 40.0), ("(c)", 0.0, 75.0))
 
 @test("a thing stands beside a point too, one in numbers, one with a name or one of another thing")
 besidePoints()
-  val sheet = Sheet(raw"\coordinate{p}{(300,0)}\node right:p {a}{x}\node below:(0,-40) {b}{x}\node above:a.right gap:4 {c}{x}")
+  val sheet = Sheet(raw"\coordinate{p}{(300,0)}\node[right=p]{a}{x}\node[below=(0,-40)]{b}{x}\node[above=a.right, gap=4]{c}{x}")
   assertPoints(
     sheet,
     ("(a.left)", 328.0, 0.0),
@@ -192,20 +192,20 @@ besidePoints()
   "a thing takes its fill, its ink, the thickness and the kind of its line, and a second border"
 )
 ownLook()
-  picture(options: string) -> Diagram = Sheet(raw"\node " + options + "{a}{x}").drawn
-  assertEq(picture("fill:red color:blue ").fills, [tone("red")])
-  assertEq(picture("fill:red color:blue ").strokes, [tone("blue")])
-  assert(picture("line:dashed ").dashes)
-  assert(picture("line:dotted ").dashes)
+  picture(options: string) -> Diagram = Sheet(raw"\node[" + options + "]{a}{x}").drawn
+  assertEq(picture("fill=red, color=blue").fills, [tone("red")])
+  assertEq(picture("fill=red, color=blue").strokes, [tone("blue")])
+  assert(picture("line=dashed").dashes)
+  assert(picture("line=dotted").dashes)
   assert(not picture("").dashes)
   assertEq(picture("").strokes.length, 1)
-  assertEq(picture("double:on ").strokes.length, 2)
-  assertEq(picture("double:off ").strokes.length, 1)
+  assertEq(picture("double=true").strokes.length, 2)
+  assertEq(picture("double=false").strokes.length, 1)
 
 @test("what a thing is drawn with ends with it")
 penOfTheDrawing()
   val picture =
-    Sheet(raw"\stroke{green}\node color:red line:dashed {a}{x}\line{(0,50) (9,50)}").drawn
+    Sheet(raw"\stroke{green}\node[color=red, line=dashed]{a}{x}\line{(0,50) (9,50)}").drawn
   assertEq(picture.strokes, [tone("red"), tone("green")])
 
 @test("the words of a thing have the variables of the document and not those of the package")
@@ -220,31 +220,31 @@ labelsOfTheirOwn()
 
 @test("the words of a drawing are there only inside it, and those of the document are as they were after it")
 wordsInside()
-  refuses(raw"\use{diagram}\node{a}{x}", raw"Unknown command: \node")
-  refuses(raw"\use{diagram}\diagram{\node{a}{x}}\node{b}{x}", raw"Unknown command: \node")
-  refuses(raw"\use{diagram}\flowchart{\state{a}{x}}", raw"Unknown command: \state")
+  refuses(raw"\usepackage{diagram}\node{a}{x}", raw"Unknown command: \node")
+  refuses(raw"\usepackage{diagram}\diagram{\node{a}{x}}\node{b}{x}", raw"Unknown command: \node")
+  refuses(raw"\usepackage{diagram}\flowchart{\state{a}{x}}", raw"Unknown command: \state")
   val done =
-    attempted(raw"\use{diagram}\def start {S}\flowchart{\start{a}{x}}\message{\start}").sound
+    attempted(raw"\usepackage{diagram}\newcommand{\start}{S}\flowchart{\start{a}{x}}\typeout{\start}").sound
   assertEq(done.messages, ["S"])
 
 @test("a thing after a line that has a name is beside the thing before it, and may be drawn open")
 afterNamedLines()
-  val named = Sheet(raw"\node{a}{A}\node{b}{B}\arrow name:l {a b}\node fill:none {c}{C}")
+  val named = Sheet(raw"\node{a}{A}\node{b}{B}\arrow[name=l]{a b}\node[fill=none]{c}{C}")
   val plain = Sheet(raw"\node{a}{A}\node{b}{B}\arrow{a b}\node{c}{C}")
   assertEq(named.point("(c)"), plain.point("(c)"))
   refuses(
-    raw"\use{diagram}\diagram{\node{a}{x}\node{b}{x}\arrow name:l {a b}\node{l}{x}}",
+    raw"\usepackage{diagram}\diagram{\node{a}{x}\node{b}{x}\arrow[name=l]{a b}\node{l}{x}}",
     raw"there is something named 'l' already",
   )
 
 @test("the names of a drawing end with it")
 namesInside()
   refuses(
-    raw"\use{diagram}\diagram{\node{a}{x}\node{b}{x}\arrow{a b}}\diagram{\node{b}{x}\arrow{a b}}",
+    raw"\usepackage{diagram}\diagram{\node{a}{x}\node{b}{x}\arrow{a b}}\diagram{\node{b}{x}\arrow{a b}}",
     raw"\arrow: 'a' names nothing so far; there are b",
   )
   assertEq(
-    attempted(raw"\use{diagram}\diagram{\node{a}{x}}\diagram{\node{a}{x}}").sound.warnings,
+    attempted(raw"\usepackage{diagram}\diagram{\node{a}{x}}\diagram{\node{a}{x}}").sound.warnings,
     [],
   )
 
@@ -256,19 +256,19 @@ groupsInside()
 
 @test("a drawing is scaled as a whole, its words too")
 nodesScaled()
-  val source = raw"\use{diagram}\setbox a \hbox{\diagram{\node{a}{x}}}\setbox b \hbox{\diagram scale:0.5 {\node{a}{x}}}\set r = {wd("
+  val source = raw"\usepackage{diagram}\setbox a \hbox{\diagram{\node{a}{x}}}\setbox b \hbox{\diagram[scale=0.5]{\node{a}{x}}}\set r = {wd("
     + "\"a\") / wd(\"b\")}"
   assertNear(attempted(source).sound.value("r").toString.toReal, 2.0, 0.001)
 
 @test("a drawing is a word of its line, so that it is centered where the lines are")
 centered()
   val done =
-    attempted(raw"\use{document}\use{diagram}\begin{center}\diagram{\node{a}{x}}\end{center}").sound
+    attempted(raw"\usepackage{document}\usepackage{diagram}\begin{center}\diagram{\node{a}{x}}\end{center}").sound
   assertEq(diagramsOf(done).length, 1)
   assertEq(done.warnings, [])
   // one that is wider than the line says how wide both are
   val wide = attempted(
-    raw"\use{document}\use{diagram}\begin{center}\diagram{\node width:900 {a}{x}}\end{center}"
+    raw"\usepackage{document}\usepackage{diagram}\begin{center}\diagram{\node[width=900]{a}{x}}\end{center}"
   ).sound
   assertEq(wide.warnings.length, 1)
   assert(wide.warnings(0) contains "901.00pt wide", wide.warnings(0))
@@ -278,28 +278,28 @@ centered()
 drawingInDrawing()
   // with things of the same names, which it does not take from it
   val inner = raw"\diagram{\node{a}{y}\node{b}{z}\arrow{a b}}"
-  val sheet = Sheet(raw"\node{a}{x}\node{b}{" + inner + raw"}\node gap:9 {c}{w}\arrow{a b c}")
+  val sheet = Sheet(raw"\node{a}{x}\node{b}{" + inner + raw"}\node[gap=9]{c}{w}\arrow{a b c}")
   assertEq(sheet.run.warnings, [])
   assertNear(sheet.point("(c.left)").0 - sheet.point("(b.right)").0, 9.0, 0.001)
   assertPoints(sheet, ("(a)", 0.0, 0.0))
   // what is wrong in it is said once
   assertEq(
-    warningsOf(raw"\node{b}{\diagram{\node{a}{x}\node at:(1,1) {c}{x}}}").length,
+    warningsOf(raw"\node{b}{\diagram{\node{a}{x}\node[at=(1,1)]{c}{x}}}").length,
     1,
   )
 
 @test("a counter that is stepped in a drawing is stepped once")
 steppedOnce()
-  val done = attempted(raw"\use{diagram}\newcounter{n}\diagram{\node{a}{\stepcounter{n}\the{value("
+  val done = attempted(raw"\usepackage{diagram}\newcounter{n}\diagram{\node{a}{\stepcounter{n}\the{value("
     + "\"n\""
-    + raw")}}}\message{\arabic{\value{n}}}").sound
+    + raw")}}}\typeout{\arabic{n}}").sound
   assertEq(done.messages, ["1"])
 
 // ---- Arrows and links --------------------------------------------------------------
 
 @test("an arrow goes from border to border, and its label is beside it")
 straightEdge()
-  val sheet = Sheet(raw"\node{a}{x}\node gap:60 {b}{y}\arrow name:e [yes]{a b}")
+  val sheet = Sheet(raw"\node{a}{x}\node[gap=60]{b}{y}\arrow[yes, name=e]{a b}")
   assertPoints(sheet, ("(e.start)", 26.0, 0.0), ("(e.end)", 86.0, 0.0))
   val label = sheet.drawn.label("yes")
   assert(close(middleOf(label).0, 56.0))
@@ -310,8 +310,8 @@ straightEdge()
 levelLabels()
   val picture = Sheet(
     raw"\node{a}{x}\node{b}{x}\node{c}{x}\arrow[ace]{a b}\arrow[gap]{b c}",
-    "diagram gap:60",
-    raw"\typeface{ebgaramond}",
+    "diagram[gap=60]",
+    raw"\setmainfont{EB Garamond}",
   ).drawn
   assertNear(footOf(picture.label("ace")), footOf(picture.label("gap")), 0.001)
 
@@ -327,7 +327,7 @@ chainsOfNodes()
 
 @test("an arrow there and one back with the same bend are apart, and so are their labels")
 bentPair()
-  val sheet = Sheet(raw"\node shape:circle {a}{x}\node shape:circle gap:70 {b}{y}\arrow name:e bend:25 [go]{a b}\arrow name:f bend:25 [back]{b a}")
+  val sheet = Sheet(raw"\node[shape=circle]{a}{x}\node[shape=circle, gap=70]{b}{y}\arrow[go, name=e, bend=25]{a b}\arrow[back, name=f, bend=25]{b a}")
   val (there, back) = (sheet.point("(e.mid)"), sheet.point("(f.mid)"))
   assert(there.1 > 5.0)
   assert(back.1 < -5.0)
@@ -338,7 +338,7 @@ bentPair()
 
 @test("an arrow from a thing to itself is a loop outside it, as high as diagramloopheight, on the side asked for")
 loops()
-  val sheet = Sheet(raw"\node{a}{x}\arrow name:e [l]{a a}\arrow name:f loop:right reach:40 {a a}\set diagramloopheight {50}\arrow name:g loop:below {a a}")
+  val sheet = Sheet(raw"\node{a}{x}\arrow[l, name=e]{a a}\arrow[name=f, loop=right, reach=40]{a a}\set diagramloopheight {50}\arrow[name=g, loop=below]{a a}")
   assertPoints(
     sheet,
     ("(e.mid)", 0.0, 35.0),
@@ -350,7 +350,7 @@ loops()
 
 @test("the options of an arrow are those of a connector and of what is beside it")
 edgeOptions()
-  val sheet = Sheet(raw"\node{a}{x}\node at:(200,100) {b}{y}\arrow name:e route:hv at:1 side:left [l]{a b}\arrow name:f shift:4 {a (a.right,0)}".replace("(a.right,0)", "{(a.right 40)}"))
+  val sheet = Sheet(raw"\node{a}{x}\node[at=(200,100)]{b}{y}\arrow[l, name=e, route=hv, at=1, side=left]{a b}\arrow[name=f, shift=4]{a (a.right,0)}".replace("(a.right,0)", "{(a.right 40)}"))
   assertPoints(
     sheet,
     ("(e.start)", 26.0, 0.0),
@@ -361,32 +361,32 @@ edgeOptions()
   assert(close(label.0, 200.0 - 6.0 - 3.0))
   assertNear(footOf(sheet.drawn.label("l")), 85.0 - 4.0, 0.001)
 
-@test("an arrow has a head at its end and a link has none, and heads: says otherwise")
+@test("an arrow has a head at its end and a link has none, and heads says otherwise")
 heads()
   painted(edge: string) -> int
-    val picture = Sheet(raw"\node{a}{x}\node gap:60 {b}{y}" + edge).drawn
+    val picture = Sheet(raw"\node{a}{x}\node[gap=60]{b}{y}" + edge).drawn
     // the two nodes are filled too
     picture.fills.length - 2
   assertEq(painted(raw"\arrow{a b}"), 1)
-  assertEq(painted(raw"\arrow heads:both {a b}"), 2)
-  assertEq(painted(raw"\arrow heads:start {a b}"), 1)
+  assertEq(painted(raw"\arrow[heads=both]{a b}"), 2)
+  assertEq(painted(raw"\arrow[heads=start]{a b}"), 1)
   assertEq(painted(raw"\link{a b}"), 0)
   assertEq(painted(raw"\link[n]{a b}"), 0)
   refuses(
-    raw"\use{diagram}\diagram{\node{a}{x}\node{b}{x}\link heads:both {a b}}",
-    raw"\link: unknown option 'heads:'",
+    raw"\usepackage{diagram}\diagram{\node{a}{x}\node{b}{x}\link[heads=both]{a b}}",
+    raw"\link: unknown option 'heads'",
   )
 
 @test("an arrow takes its ink, its thickness and the kind of its line")
 ownPen()
-  val picture = Sheet(raw"\node{a}{x}\node{b}{x}\arrow color:red line:dashed {a b}").drawn
+  val picture = Sheet(raw"\node{a}{x}\node{b}{x}\arrow[color=red, line=dashed]{a b}").drawn
   assert(picture.strokes contains tone("red"))
   assert(picture.dashes)
 
 @test("a label on a line stands on a patch of the page, which the line does not cross")
 labelOnTheLine()
   val sheet = Sheet(
-    raw"\node{a}{x}\node gap:90 {b}{x}\arrow side:on [mid]{a b}",
+    raw"\node{a}{x}\node[gap=90]{b}{x}\arrow[mid, side=on]{a b}",
     before = raw"\pagecolor{#fffff0}",
   )
   assertEq(sheet.drawn.fills.last, tone("#fffff0"))
@@ -398,7 +398,7 @@ labelOnTheLine()
 flowchart()
   val sheet = Sheet(
     raw"\start{a}{x}\inputoutput{b}{x}\decision{c}{x}\subroutine{d}{long name}\finish{e}{x}"
-      + raw"\arrow{a b}\arrow[yes]{c d}\arrow name:g route:hv {c {(e.right 60)}}\arrow name:h route:vh {d {(e.left 60)}}",
+      + raw"\arrow{a b}\arrow[yes]{c d}\arrow[name=g, route=hv]{c {(e.right 60)}}\arrow[name=h, route=vh]{d {(e.left 60)}}",
     "flowchart",
   )
   // the corners of the side of a subroutine 7 inside it
@@ -413,7 +413,7 @@ flowchart()
 @test("an accepting state has a circle inside the first, and one to start in an arrow from the side asked for")
 automaton()
   val picture = Sheet(
-    raw"\state accepting:on start:left {a}{}\state gap:60 start:above {b}{}\arrow[x]{a b}\arrow[y]{b b}",
+    raw"\state[accepting, start=left]{a}{}\state[gap=60, start=above]{b}{}\arrow[x]{a b}\arrow[y]{b b}",
     "automaton",
   ).drawn
   val arrows = picture.segments
@@ -434,35 +434,35 @@ entities()
     (raw"\entity", 1),
     (raw"\relationship", 1),
     (raw"\attribute", 1),
-    (raw"\attribute kind:plain ", 1),
-    (raw"\attribute kind:key ", 1),
-    (raw"\attribute kind:derived ", 1),
-    (raw"\entity weak:on ", 2),
-    (raw"\relationship weak:on ", 2),
-    (raw"\attribute kind:multivalued ", 2),
+    (raw"\attribute[kind=plain] ", 1),
+    (raw"\attribute[kind=key] ", 1),
+    (raw"\attribute[kind=derived] ", 1),
+    (raw"\entity[weak] ", 2),
+    (raw"\relationship[weak] ", 2),
+    (raw"\attribute[kind=multivalued] ", 2),
   ]
     if borders(thing) != count then fail(s"$thing has ${borders(thing)} borders and not $count")
-  assert(Sheet(raw"\attribute kind:derived {a}{x}", "entitydiagram").drawn.dashes)
+  assert(Sheet(raw"\attribute[kind=derived]{a}{x}", "entitydiagram").drawn.dashes)
   assert(not Sheet(raw"\attribute{a}{x}", "entitydiagram").drawn.dashes)
 
 @test("the cardinality of a double line is as far from it as that of a single one, whichever way it goes")
 cardinalities()
   above(link: string) -> real
     val sheet = Sheet(
-      raw"\entity{a}{x}\entity gap:60 {b}{y}" + link,
+      raw"\entity{a}{x}\entity[gap=60]{b}{y}" + link,
       "entitydiagram",
       raw"\set diagramdoublegap {3.2}",
     )
     middleOf(sheet.drawn.label("N")).1
   val single = above(raw"\link[N]{a b}")
-  assert(close(above(raw"\link total:on [N]{a b}"), single + 1.6))
-  assert(close(above(raw"\link total:on [N]{b a}"), single + 1.6))
+  assert(close(above(raw"\link[N, total]{a b}"), single + 1.6))
+  assert(close(above(raw"\link[N, total]{b a}"), single + 1.6))
 
 @test("a double line that bends is two curves, as far apart all the way")
 bentDouble()
-  val sheet = Sheet(raw"\entity{a}{x}\entity gap:60 {b}{y}", "entitydiagram")
+  val sheet = Sheet(raw"\entity{a}{x}\entity[gap=60]{b}{y}", "entitydiagram")
   val plain = sheet.drawn.strokes.length
-  val bent = Sheet(sheet.body + raw"\link total:on bend:25 {a b}", "entitydiagram")
+  val bent = Sheet(sheet.body + raw"\link[total, bend=25]{a b}", "entitydiagram")
   assertEq(bent.drawn.strokes.length, plain + 2)
   assertEq(bent.run.warnings, [])
 
@@ -471,32 +471,32 @@ bentDouble()
 @test("a mistake in a thing is an error that names its command and says what is possible")
 nodeMistakes()
   for (body, message) in [
-    (raw"\node below:z {a}{x}", raw"\node: 'z' names nothing; nothing is drawn yet"),
-    (raw"\node{a}{x}\node below:z {b}{x}", raw"\node: 'z' names nothing so far; there are a"),
+    (raw"\node[below=z]{a}{x}", raw"\node: 'z' names nothing; nothing is drawn yet"),
+    (raw"\node{a}{x}\node[below=z]{b}{x}", raw"\node: 'z' names nothing so far; there are a"),
     (
-      raw"\node shape:box {a}{x}",
+      raw"\node[shape=box]{a}{x}",
       raw"\node: unknown shape 'box'; there are rectangle, rounded, stadium, circle, ellipse, diamond, parallelogram, hexagon",
     ),
-    (raw"\node line:wavy {a}{x}", raw"\node: unknown line 'wavy'; there are solid, dashed, dotted"),
-    (raw"\node double:yes {a}{x}", raw"\node: double: is on or off, not 'yes'"),
+    (raw"\node[line=wavy]{a}{x}", raw"\node: unknown line 'wavy'; there are solid, dashed, dotted"),
+    (raw"\node[double=yes]{a}{x}", raw"\node: double is true or false, not 'yes'"),
     (raw"\node shap:circle {a}{x}", raw"\node: unknown option 'shap:'"),
     (raw"\node{a}{x}\node{a}{y}", raw"\node: there is something named 'a' already"),
     (raw"\node{a b}{x}", raw"\node: a name is one word, not 'a b'"),
     (raw"\node{}{x}", raw"\node: a name is one word, not ''"),
     (
-      raw"\node{a}{x}\node below:a left:a {b}{x}",
-      raw"\node: it has one place, and not both below: and left:",
+      raw"\node{a}{x}\node[below=a, left=a]{b}{x}",
+      raw"\node: it has one place, and not both below and left",
     ),
     (
-      raw"\node at:(3,4) gap:5 {b}{x}",
-      raw"\node: gap: goes with above:, below:, left: or right:, and not with at:",
+      raw"\node[at=(3,4), gap=5]{b}{x}",
+      raw"\node: gap goes with above, below, left or right, and not with at",
     ),
   ]
-    refuses(raw"\use{diagram}\diagram{" + body + "}", message)
+    refuses(raw"\usepackage{diagram}\diagram{" + body + "}", message)
 
 @test("a mistake in an arrow is an error that names its command and says what is possible")
 arrowMistakes()
-  val things = raw"\use{diagram}\diagram{\node{a}{x}\node{b}{x}"
+  val things = raw"\usepackage{diagram}\diagram{\node{a}{x}\node{b}{x}"
   for (arrow, message) in [
     (raw"\arrow{a z}", raw"\arrow: 'z' names nothing so far; there are a, b"),
     (raw"\link{z a}", raw"\link: 'z' names nothing so far; there are a, b"),
@@ -507,17 +507,17 @@ arrowMistakes()
       raw"\arrow: a label is for a line with two ends, and this has 3; write a \arrow for each part",
     ),
     (
-      raw"\arrow name:e {a b (0,0)}",
-      raw"\arrow: name: is for a line with two ends, and this has 3",
+      raw"\arrow[name=e]{a b (0,0)}",
+      raw"\arrow: name is for a line with two ends, and this has 3",
     ),
-    (raw"\arrow name:a {a b}", raw"\arrow: there is something named 'a' already"),
+    (raw"\arrow[name=a]{a b}", raw"\arrow: there is something named 'a' already"),
     (
-      raw"\arrow side:top [l]{a b}",
+      raw"\arrow[l, side=top]{a b}",
       raw"\arrow: unknown side 'top'; there are above, below, left, right, on",
     ),
-    (raw"\arrow heads:two {a b}", raw"\arrow: unknown heads 'two'; there are end, start, both"),
+    (raw"\arrow[heads=two]{a b}", raw"\arrow: unknown heads 'two'; there are end, start, both"),
     (
-      raw"\arrow route:xy {a b}",
+      raw"\arrow[route=xy]{a b}",
       raw"\arrow: unknown route 'xy'; there are straight, curve, hv, vh, hvh, vhv",
     ),
     (raw"\arrow bnd:20 {a b}", raw"\arrow: unknown option 'bnd:'"),
@@ -528,43 +528,43 @@ arrowMistakes()
 kindMistakes()
   for (source, message) in [
     (
-      raw"\diagram direction:north {}",
+      raw"\diagram[direction=north]{}",
       raw"\diagram: unknown direction 'north'; there are above, below, left, right",
     ),
-    (raw"\flowchart equal:no {}", raw"\flowchart: equal: is on or off, not 'no'"),
-    (raw"\automaton{\state accepting:yes {a}{x}}", raw"\state: accepting: is on or off, not 'yes'"),
+    (raw"\flowchart[equal=no]{}", raw"\flowchart: equal is true or false, not 'no'"),
+    (raw"\automaton{\state[accepting=yes]{a}{x}}", raw"\state: accepting is true or false, not 'yes'"),
     (
-      raw"\automaton{\state start:west {a}{x}}",
+      raw"\automaton{\state[start=west]{a}{x}}",
       raw"\state: unknown start 'west'; there are above, below, left, right",
     ),
-    (raw"\entitydiagram{\entity weak:1 {a}{x}}", raw"\entity: weak: is on or off, not '1'"),
+    (raw"\entitydiagram{\entity[weak=1]{a}{x}}", raw"\entity: weak is true or false, not '1'"),
     (
-      raw"\entitydiagram{\relationship weak:1 {a}{x}}",
-      raw"\relationship: weak: is on or off, not '1'",
+      raw"\entitydiagram{\relationship[weak=1]{a}{x}}",
+      raw"\relationship: weak is true or false, not '1'",
     ),
     (
-      raw"\entitydiagram{\attribute kind:first {a}{x}}",
+      raw"\entitydiagram{\attribute[kind=first]{a}{x}}",
       raw"\attribute: unknown kind 'first'; there are plain, key, multivalued, derived",
     ),
     (
-      raw"\entitydiagram{\entity{a}{x}\entity{b}{x}\link total:1 {a b}}",
-      raw"\link: total: is on or off, not '1'",
+      raw"\entitydiagram{\entity{a}{x}\entity{b}{x}\link[total=1]{a b}}",
+      raw"\link: total is true or false, not '1'",
     ),
   ]
-    refuses(raw"\use{diagram}" + source, message)
+    refuses(raw"\usepackage{diagram}" + source, message)
 
 @test("a thing that lies over another is warned of once, and things that touch are not")
 overlaps()
   said(body: string) -> Vector[string] = warningsOf(raw"\node{a}{x}" + body)
-  val over = said(raw"\node at:(20,3) {b}{x}")
+  val over = said(raw"\node[at=(20,3)]{b}{x}")
   assertEq(over.length, 1)
   assert(over(0) contains raw"\node: 'b' lies over 'a'", over(0))
   // one inside another, whose borders do not meet
-  assertEq(said(raw"\node at:(0,0) width:200 height:200 {b}{x}").length, 1)
-  assertEq(said(raw"\node gap:0 {b}{x}\node gap:0 below:b {c}{x}"), [])
+  assertEq(said(raw"\node[at=(0,0), width=200, height=200]{b}{x}").length, 1)
+  assertEq(said(raw"\node[gap=0]{b}{x}\node[gap=0, below=b]{c}{x}"), [])
   // diamonds whose corners fit between each other
   assertEq(
-    warningsOf(raw"\node shape:diamond width:80 height:40 {a}{x}\node shape:diamond width:80 height:40 at:(41,21) {b}{x}"),
+    warningsOf(raw"\node[shape=diamond, width=80, height=40]{a}{x}\node[shape=diamond, width=80, height=40, at=(41,21)]{b}{x}"),
     [],
   )
 
@@ -577,9 +577,9 @@ linesOnLines()
     same(0) contains raw"\arrow: there is a line between 'b' and 'a' already, and this lies on it",
     same(0),
   )
-  assertEq(said(raw"\arrow bend:20 {b a}"), [])
-  assertEq(said(raw"\arrow shift:4 {b a}"), [])
-  assertEq(said(raw"\arrow{a a}\arrow loop:below {a a}"), [])
+  assertEq(said(raw"\arrow[bend=20]{b a}"), [])
+  assertEq(said(raw"\arrow[shift=4]{b a}"), [])
+  assertEq(said(raw"\arrow{a a}\arrow[loop=below]{a a}"), [])
 
 @test("a drawing follows the settings of all drawings until it has its own")
 followedSettings()
