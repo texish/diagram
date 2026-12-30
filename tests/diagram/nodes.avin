@@ -22,6 +22,9 @@ import texish.testing.{
   tone,
 }
 
+// The options in brackets, and no brackets where there are none.
+private bracketed(options: string) -> string = if options == "" then "" else s"[$options]"
+
 // The measures that these tests count with, in points.
 private val measures =
   raw"\set diagrampad {5}\set diagramwidth {52}\set diagramheight {30}\set diagramgap {28}\set stategap {28}"
@@ -92,7 +95,10 @@ private warningsOf(body: string, kind: string = "diagram") -> Vector[string] =
 @test("a thing is as large as its words and the room around them, and no smaller than the least")
 nodeSizes()
   val sheet =
-    Sheet(raw"\node[at=(0,0)]{a}{x}\node[at=(0,100)]{b}{twenty characters ab}", "diagram[equal=false]")
+    Sheet(
+      raw"\node[at=(0,0)]{a}{x}\node[at=(0,100)]{b}{twenty characters ab}",
+      "diagram[equal=false]",
+    )
   assertPoints(
     sheet,
     ("(a.right)", 26.0, 0.0),
@@ -192,7 +198,7 @@ besidePoints()
   "a thing takes its fill, its ink, the thickness and the kind of its line, and a second border"
 )
 ownLook()
-  picture(options: string) -> Diagram = Sheet(raw"\node[" + options + "]{a}{x}").drawn
+  picture(options: string) -> Diagram = Sheet(raw"\node" + bracketed(options) + "{a}{x}").drawn
   assertEq(picture("fill=red, color=blue").fills, [tone("red")])
   assertEq(picture("fill=red, color=blue").strokes, [tone("blue")])
   assert(picture("line=dashed").dashes)
@@ -224,7 +230,9 @@ wordsInside()
   refuses(raw"\usepackage{diagram}\diagram{\node{a}{x}}\node{b}{x}", raw"Unknown command: \node")
   refuses(raw"\usepackage{diagram}\flowchart{\state{a}{x}}", raw"Unknown command: \state")
   val done =
-    attempted(raw"\usepackage{diagram}\newcommand{\start}{S}\flowchart{\start{a}{x}}\typeout{\start}").sound
+    attempted(
+      raw"\usepackage{diagram}\newcommand{\start}{S}\flowchart{\start{a}{x}}\typeout{\start}"
+    ).sound
   assertEq(done.messages, ["S"])
 
 @test("a thing after a line that has a name is beside the thing before it, and may be drawn open")
@@ -263,13 +271,13 @@ nodesScaled()
 @test("a drawing is a word of its line, so that it is centered where the lines are")
 centered()
   val done =
-    attempted(raw"\usepackage{document}\usepackage{diagram}\begin{center}\diagram{\node{a}{x}}\end{center}").sound
+    attempted(
+      raw"\usepackage{document}\usepackage{diagram}\begin{center}\diagram{\node{a}{x}}\end{center}"
+    ).sound
   assertEq(diagramsOf(done).length, 1)
   assertEq(done.warnings, [])
   // one that is wider than the line says how wide both are
-  val wide = attempted(
-    raw"\usepackage{document}\usepackage{diagram}\begin{center}\diagram{\node[width=900]{a}{x}}\end{center}"
-  ).sound
+  val wide = attempted(raw"\usepackage{document}\usepackage{diagram}\begin{center}\diagram{\node[width=900]{a}{x}}\end{center}").sound
   assertEq(wide.warnings.length, 1)
   assert(wide.warnings(0) contains "901.00pt wide", wide.warnings(0))
   assert(wide.warnings(0) contains "468.00pt", wide.warnings(0))
@@ -290,9 +298,11 @@ drawingInDrawing()
 
 @test("a counter that is stepped in a drawing is stepped once")
 steppedOnce()
-  val done = attempted(raw"\usepackage{diagram}\newcounter{n}\diagram{\node{a}{\stepcounter{n}\the{value("
-    + "\"n\""
-    + raw")}}}\typeout{\arabic{n}}").sound
+  val done = attempted(
+    raw"\usepackage{diagram}\newcounter{n}\diagram{\node{a}{\stepcounter{n}\the{value("
+      + "\"n\""
+      + raw")}}}\typeout{\arabic{n}}"
+  ).sound
   assertEq(done.messages, ["1"])
 
 // ---- Arrows and links --------------------------------------------------------------
@@ -373,7 +383,7 @@ heads()
   assertEq(painted(raw"\link{a b}"), 0)
   assertEq(painted(raw"\link[n]{a b}"), 0)
   refuses(
-    raw"\usepackage{diagram}\diagram{\node{a}{x}\node{b}{x}\link[heads=both]{a b}}",
+    raw"\usepackage{diagram}\diagram{\node{a}{x}\node{b}{x}\link[color=red, heads=both]{a b}}",
     raw"\link: unknown option 'heads'",
   )
 
@@ -532,7 +542,10 @@ kindMistakes()
       raw"\diagram: unknown direction 'north'; there are above, below, left, right",
     ),
     (raw"\flowchart[equal=no]{}", raw"\flowchart: equal is true or false, not 'no'"),
-    (raw"\automaton{\state[accepting=yes]{a}{x}}", raw"\state: accepting is true or false, not 'yes'"),
+    (
+      raw"\automaton{\state[accepting=yes]{a}{x}}",
+      raw"\state: accepting is true or false, not 'yes'",
+    ),
     (
       raw"\automaton{\state[start=west]{a}{x}}",
       raw"\state: unknown start 'west'; there are above, below, left, right",

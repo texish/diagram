@@ -53,9 +53,7 @@ nodeNamedAsCommand()
     setText(raw"\renewcommand{\sum}{SUM}\renewcommand{\to}{TO}\diagram{\node{sum}{S}\node{to}{T}}[\sum|\to]")
   if not (macros endsWith "[SUM|TO]") then fail(macros)
   val done =
-    attempted(
-      raw"\usepackage{diagram}\diagram{\node[at=(0.68in,0.375in)]{in}{standard input}}Then: $$n \in S$$"
-    )
+    attempted(raw"\usepackage{diagram}\diagram{\node[at=(0.68in,0.375in)]{in}{standard input}}Then: $$n \in S$$")
   val symbol = done.sound.drawn.map(glyphsOf).mkString("")
   if (symbol contains "48.96") or not (symbol contains "n∈S") then fail(symbol)
   val point =
