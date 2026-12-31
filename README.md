@@ -274,7 +274,7 @@ on a longer line:
 ```
 
 ```text
-\arrow: the label 'four trains a day' is 62pt wide, and there are 25pt between 'a' and 'b'; a larger gap makes room (line 1, column 40):
+\arrow: the label 'four trains a day' is 64pt wide, and there are 25pt between 'a' and 'b'; a larger gap makes room (line 1, column 40):
 ```
 
 A thing lies over another, most often because two were placed beside the same one:

@@ -277,7 +277,7 @@ centered()
   assertEq(diagramsOf(done).length, 1)
   assertEq(done.warnings, [])
   // one that is wider than the line says how wide both are
-  val wide = attempted(raw"\usepackage{document}\usepackage{diagram}\begin{center}\diagram{\node[width=900]{a}{x}}\end{center}").sound
+  val wide = attempted(raw"\usepackage{document}\usepackage{diagram}\hsize 468pt\begin{center}\diagram{\node[width=900]{a}{x}}\end{center}").sound
   assertEq(wide.warnings.length, 1)
   assert(wide.warnings(0) contains "901.00pt wide", wide.warnings(0))
   assert(wide.warnings(0) contains "468.00pt", wide.warnings(0))
@@ -286,7 +286,10 @@ centered()
 drawingInDrawing()
   // with things of the same names, which it does not take from it
   val inner = raw"\diagram{\node{a}{y}\node{b}{z}\arrow{a b}}"
-  val sheet = Sheet(raw"\node{a}{x}\node{b}{" + inner + raw"}\node[gap=9]{c}{w}\arrow{a b c}")
+  val sheet = Sheet(
+    raw"\node{a}{x}\node{b}{" + inner + raw"}\node[gap=9]{c}{w}\arrow{a b c}",
+    before = raw"\hsize 468pt",
+  )
   assertEq(sheet.run.warnings, [])
   assertNear(sheet.point("(c.left)").0 - sheet.point("(b.right)").0, 9.0, 0.001)
   assertPoints(sheet, ("(a)", 0.0, 0.0))
