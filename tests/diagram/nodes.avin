@@ -489,7 +489,7 @@ nodeMistakes()
     ),
     (raw"\node[line=wavy]{a}{x}", raw"\node: unknown line 'wavy'; there are solid, dashed, dotted"),
     (raw"\node[double=yes]{a}{x}", raw"\node: double is true or false, not 'yes'"),
-    (raw"\node shap:circle {a}{x}", raw"\node: unknown option 'shap:'"),
+    (raw"\node[shap=circle]{a}{x}", raw"\node: unknown option 'shap'"),
     (raw"\node{a}{x}\node{a}{y}", raw"\node: there is something named 'a' already"),
     (raw"\node{a b}{x}", raw"\node: a name is one word, not 'a b'"),
     (raw"\node{}{x}", raw"\node: a name is one word, not ''"),
@@ -530,7 +530,7 @@ arrowMistakes()
       raw"\arrow[route=xy]{a b}",
       raw"\arrow: unknown route 'xy'; there are straight, curve, hv, vh, hvh, vhv",
     ),
-    (raw"\arrow bnd:20 {a b}", raw"\arrow: unknown option 'bnd:'"),
+    (raw"\arrow[bnd=20]{a b}", raw"\arrow: unknown option 'bnd'"),
   ]
     refuses(things + arrow + "}", message)
 
