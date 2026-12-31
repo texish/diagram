@@ -264,8 +264,8 @@ groupsInside()
 
 @test("a drawing is scaled as a whole, its words too")
 nodesScaled()
-  val source = raw"\usepackage{diagram}\setbox a \hbox{\diagram{\node{a}{x}}}\setbox b \hbox{\diagram[scale=0.5]{\node{a}{x}}}\set r = {wd("
-    + "\"a\") / wd(\"b\")}"
+  val source = raw"\usepackage{diagram}\setbox a \hbox{\diagram{\node{a}{x}}}\setbox other \hbox{\diagram[scale=0.5]{\node{a}{x}}}\set r = {wd("
+    + "\"a\") / wd(\"other\")}"
   assertNear(attempted(source).sound.value("r").toString.toReal, 2.0, 0.001)
 
 @test("a drawing is a word of its line, so that it is centered where the lines are")
