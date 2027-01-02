@@ -1,7 +1,8 @@
 # diagram
 
 The package `diagram` draws things in boxes and the lines between them: block diagrams, flowcharts, automata and
-entity-relationship diagrams.
+entity-relationship diagrams. It also sets [commutative diagrams](#commutative-diagrams), formulas in a grid with arrows between
+them.
 
 ```text
 \usepackage{diagram}
@@ -205,9 +206,165 @@ lines, for an entity each of which takes part in the relationship. The label of 
 }
 ```
 
+## Commutative diagrams
+
+```texish
+\commutativediagram{
+  A \arrow[f]{r} \arrow[g, side=left]{d} & B \arrow[h]{d} \\
+  C \arrow[k]{r} & D
+}
+```
+
+`&` parts the formulas of a row, and `\\` ends one, or `\\[1em]` with so much more space. An `\arrow` stands in the cell that it leaves. In
+its braces is the way to the cell it goes to, by the letters `r`, `l`, `u` and `d`: `{r}` is the next cell, `{dr}` the one
+below that, `{rrd}` two to the right and one down. What stands first in its brackets is the label, a formula too, which is set in script size. `\link` is the
+same without a head.
+
+It is a word of its line, or stands in a display. There a row of its own is on the line of the formula around it, and of several rows the middle is, with the
+number of an `equation` beside it:
+
+```texish
+\begin{equation}
+  \commutativediagram{
+    0 \arrow{r} & A \arrow[\iota, hook]{r} & B \arrow[\pi, twoheads]{r} & C \arrow{r} & 0
+  }
+\end{equation}
+```
+
+Arrows are as thick as the arrows of the math font, and have its heads, hooks and tails.
+
+### Kinds of arrows
+
+| Option | What it is | Default |
+|---|---|---|
+| `hook` `tail` | the arrow of an injection, which begins with a hook or with a tail | |
+| `twoheads` | that of a surjection, with two heads | |
+| `mapsto` | one that begins with a bar | |
+| `heads` | `end`, `start` or `both`; `\link` has none | `end` |
+| `line` | `solid`, `dashed`, `dotted`, or `none` for a label alone | `solid` |
+| `double` | two lines: `\arrow[double]{r}` is ⇒, and `\link[double]{r}` an equality | `false` |
+| `bend` | a curve that leaves so many degrees to its left, or to its right for a number below 0 | none |
+| `shift` | an arrow that lies so far to its left | none |
+| `loop` | the side of an arrow from a cell to itself, `\arrow[f, loop=above]{}` | |
+| `snake` | the way of the snake lemma: to the right out of the row, back between two rows, and from the left into a row below | |
+| `over` | it passes over the arrows that it crosses, which have a gap there | `false` |
+| `color` | its color | `diagramcolor` |
+
+`tail` and `twoheads` go together. Two arrows between the same cells are set apart by `shift` or by `bend`:
+
+```texish
+\commutativediagram[columngap=4em]{
+  A \arrow[f, shift=3]{r} \arrow[g, shift=-3, side=below]{r}
+    & B \arrow[F, bend=20]{r}
+    & C \arrow[G, bend=20]{l}
+}
+```
+
+### Labels
+
+| Option | What it is | Default |
+|---|---|---|
+| `label` | the label, which needs no name where it stands first | |
+| `other` | a second one, on the other side | |
+| `side` | `above`, `below`, `left`, `right`, or `on` the line, which is open there | outside a curve; above an arrow that goes across, and right of one that goes up or down |
+| `at` | where it is, as a fraction of the way | `0.5` |
+
+Columns move apart where a label is longer than the arrow it is above.
+
+```texish
+\commutativediagram{
+  T \arrow[a, bend=20]{drr} \arrow[b, bend=-20]{ddr} \arrow[u, line=dashed, side=on]{dr} \\
+  & X \times_Z Y \corner{dr} \arrow[p]{r} \arrow[q, side=left]{d} & X \arrow[f]{d} \\
+  & Y \arrow[g]{r} & Z
+}
+```
+
+`\corner{dr}` is the mark of a pullback, in the cell it stands in, whose square is down and to the right. That of a pushout is `\corner{ul}` in
+the last cell. `{dl}` and `{ur}` are the two others.
+
+### Arrows between arrows
+
+`name` gives an arrow a name, and an arrow with two names in its braces goes from the middle of the one to that of the other:
+
+```texish
+\commutativediagram[columngap=6em]{
+  \mathcal{C} \arrow[F, bend=35, name=f]{r} \arrow[G, bend=-35, name=g]{r} \arrow[\alpha, double]{f g} & \mathcal{D}
+}
+```
+
+### Arrows that cross
+
+The front of a cube passes over its back:
+
+```texish
+\commutativediagram[columngap=1.8em, rowgap=1.8em]{
+  A' \arrow{rr} \arrow{dr} \arrow{dd} & & B' \arrow{dr} \arrow{dd} \\
+  & A \arrow[over]{rr} \arrow[over]{dd} & & B \arrow{dd} \\
+  C' \arrow{rr} \arrow{dr} & & D' \arrow{dr} \\
+  & C \arrow{rr} & & D
+}
+```
+
+and so does the arrow of the snake lemma:
+
+```texish
+\commutativediagram{
+  & \ker a \arrow{r} \arrow{d} & \ker b \arrow{r} \arrow{d} & \ker c \arrow{d} \arrow[\delta, snake, over]{dddll} \\
+  & A \arrow{r} \arrow[a, at=0.25]{d} & B \arrow{r} \arrow[b, at=0.25]{d} & C \arrow{r} \arrow[c, at=0.25]{d} & 0 \\
+  0 \arrow{r} & A' \arrow{r} \arrow{d} & B' \arrow{r} \arrow{d} & C' \arrow{d} \\
+  & \operatorname{coker} a \arrow{r} & \operatorname{coker} b \arrow{r} & \operatorname{coker} c
+}
+```
+
+### The whole
+
+| Option of `\commutativediagram` | What it is | Default |
+|---|---|---|
+| `columngap` | the distance between the formulas of a row, where no label needs more | `commutativecolumngap` |
+| `rowgap` | the distance from the formulas of a row to those of the next | `commutativerowgap` |
+| `scale` | the size of the whole, type and all | `1` |
+
+An empty cell is a point, to which an arrow may go and another go on from there.
+
+### From LaTeX
+
+| `tikz-cd` | Here |
+|---|---|
+| `\begin{tikzcd} … \end{tikzcd}` | `\commutativediagram{…}` |
+| `\arrow[r, "f"]` `\ar[r, "f"]` | `\arrow[f]{r}` |
+| `"f"'` | `side=left` or `side=below`: a side of the page, and not of the arrow |
+| `"f", "g"'` | `f, other=g` |
+| `"f" description` | `f, side=on` |
+| `near start` `near end` `pos=0.3` | `at=0.3` |
+| `hook` | `hook`, whose hook is above the arrow whichever way that goes |
+| `tail` `rightarrowtail` | `tail` |
+| `two heads` `twoheadrightarrow` | `twoheads` |
+| `maps to` `mapsto` | `mapsto` |
+| `dashed` `dotted` | `line=dashed` `line=dotted` |
+| `leftrightarrow` | `heads=both` |
+| `no head` `dash` | `\link` |
+| `equal` `equals` | `\link[double]{…}` |
+| `Rightarrow` | `double` |
+| `phantom` | `line=none` |
+| `bend left=30` `bend right=30` | `bend=30` `bend=-30` |
+| `shift left=2pt` `shift right=2pt` | `shift=2` `shift=-2` |
+| `loop above` | `loop=above`, with nothing in the braces |
+| `crossing over` | `over`, which may be on any of the arrows, in any order |
+| `\arrow[dr, phantom, "\lrcorner", very near start]` | `\corner{dr}` |
+| `name=f`, and `from=f, to=g` | `name=f`, and `{f g}` in the braces |
+| `column sep=4em` `row sep=4em` | `columngap=4em` `rowgap=4em` |
+
+| `amscd` | Here |
+|---|---|
+| `@>f>>` `@<f<<` | `\arrow[f]{r}`, and `\arrow[f]{l}` in the cell after it |
+| `@>>f>` | `\arrow[f, side=below]{r}` |
+| `@VfVV` `@VVfV` | `\arrow[f, side=left]{d}` `\arrow[f]{d}` |
+| `@AfAA` | `\arrow[f, side=left]{u}` in the cell below |
+| `@=` `@\|` | `\link[double]{r}` `\link[double]{d}` |
+
 ## Drawing among the things
 
-Whatever a `\picture` has can stand in a diagram. `(lamp.below)` is a point of the thing named `lamp`:
+Whatever a `\picture` has can stand in a diagram of things. `(lamp.below)` is a point of the thing named `lamp`:
 
 ```texish
 \diagram{
@@ -243,6 +400,14 @@ Set them after `\usepackage{diagram}`: a word or a color with `\set`, a length i
 | `stategap` | `diagramgap` in an automaton | `5em` |
 | `statestartsize` | the length of the arrow that `start` draws | `2.4em` |
 | `entitygap` | `diagramgap` in an entity diagram | `3.5em` |
+| `commutativecolumngap` | the distance between the formulas of a row in a commutative diagram | `3em` |
+| `commutativerowgap` | the distance between its rows | `2.5em` |
+| `commutativesep` | the distance from a formula to the arrows at it | `0.3em` |
+| `commutativelabelsep` | the distance from an arrow to its label | `0.2em` |
+| `commutativecrossgap` | what is open at each side of an arrow that passes `over` another | `0.25em` |
+| `commutativecornersize` | the length of the sides of a `\corner` | `0.6em` |
+
+A commutative diagram takes its ink from `diagramcolor`, and the thickness of its lines from the math font.
 
 ## Messages
 
@@ -287,7 +452,20 @@ A thing lies over another, most often because two were placed beside the same on
 \node: 'c' lies over 'b' (line 1, column 40):
 ```
 
+An arrow of a commutative diagram goes to a cell that there is not:
+
+```texish error
+\commutativediagram{A \arrow[f]{rr} & B}
+```
+
+```text
+\arrow: {rr} leads out of the diagram: from column 1 to column 3, and there are 2 columns (line 1, column 23):
+```
+
 ## What it does not do
 
 It does not find places for the things by itself: each stands after the one before it or where its options say. A line goes
 straight, or by its `route`, and does not look for a way around what is between its ends.
+
+A commutative diagram has no arrows with corners but that of the snake lemma, no barred or wavy ones, and none of three lines. Its places are
+those of the grid: a cell is never moved by itself. What is between two cells is a label with `line=none`.

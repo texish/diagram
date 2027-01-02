@@ -1,5 +1,5 @@
 // diagram — things in boxes and the lines between them: block diagrams, flowcharts, automata, entity-relationship
-// diagrams. Import it with:
+// diagrams; and commutative diagrams. Import it with:
 //
 //     \usepackage{diagram}
 //
@@ -23,6 +23,8 @@
 //
 // All have \arrow and \link, and \node too. What else a \picture has can be drawn among them: (lamp.below) is a point of the
 // thing named lamp, to the end of the drawing. The drawing is a word of the line it stands in, so \centering centers it.
+//
+// \commutativediagram is formulas in a grid with arrows between them, and is told of further down.
 
 \usepackage{drawing}
 
@@ -522,3 +524,794 @@
       \diagramWarn{\command}{the label '\detokenize{\words}' is \the{round(diagramNeeds)}pt wide, and there are \the{round(diagramAcross)}pt between '\the{diagramEnds[1]}' and '\the{diagramEnds[2]}'; a larger gap makes room}
     \fi
   \fi}
+
+// ---- Commutative diagrams --------------------------------------------------------
+// \commutativediagram{A \arrow[f]{r} \arrow[g]{d} & B \arrow[h]{d} \\ C \arrow[k]{r} & D} sets formulas in a grid, and arrows
+// between them. An \arrow stands in the cell that it leaves, and is given the way to the one it goes to, by r, l, u and d. With the
+// names of two arrows, {f g}, it goes from the middle of the one to that of the other. Labels are formulas too.
+//
+// Lines are as thick as those of the arrows of the math font, and the heads and tails are cut from its own signs, so a drawn
+// arrow is like a printed one.
+//
+// The body is run twice. The first time is a rehearsal, which finds how large the cells are, how much room the labels need
+// and what the names are; the second sets the grid and notes the arrows, which are then drawn over it.
+\newcommand{\commutativecolumngap}{3em}      // from formula to formula in a row, and more where a label needs it
+\newcommand{\commutativerowgap}{2.5em}       // from the formulas of one row to those of the next
+\newcommand{\commutativesep}{0.3em}          // from a formula to the arrows at it
+\newcommand{\commutativelabelsep}{0.2em}     // from an arrow to its label
+\newcommand{\commutativecrossgap}{0.25em}    // what is left open at each side of an arrow that passes over another
+\newcommand{\commutativecornersize}{0.6em}   // the length of the two lines of a \corner
+
+\newcommand{\commutativediagram}[columngap: value = commutativecolumngap, rowgap: value = commutativerowgap, scale: value = 1, body]{{
+  \set commutativeOuter = {commutativeKept()}
+  \set commutativeColumnGap = {columngap}
+  \set commutativeRowGap = {rowgap}
+  \let\arrow\commutativeArrow
+  \let\link\commutativeLink
+  \let\corner\commutativeCorner
+  \set commutativeDrawing = {false}
+  \set commutativeFound = {\rehearse{\global\set diagramQuiet = {true}\commutativeMeasure{\body}}{\commutativeKept}}
+  \set commutativeSizes = {commutativeFound[1]}
+  \set commutativeKnown = {commutativeFound[2]}
+  \set commutativeNeeds = {commutativeFound[3]}
+  \set commutativeExtra = {commutativeFound[4]}
+  \if {size(commutativeSizes) = 0}\error{\diagramSays{commutativediagram} there is nothing in it}\fi
+  \commutativePlace
+  \set commutativeDrawing = {true}
+  \if {scale = 1}\ownnames{\commutativeDraw{\body}}\else\ownnames{\scalebox{\scale}{\commutativeDraw{\body}}}\fi
+  // one in a cell of another leaves that as it was
+  \commutativeRestore{commutativeOuter}}}
+
+// What the commands in the cells note: how large the cells are, a list for each row; the names of arrows; the room that labels need; the
+// space written after \\; the arrows; the boxes of their labels; the corners; the ways that have an arrow; and the cell
+// that is being set.
+\newcommand{\commutativeClear}{
+  \global\set commutativeCells = {\seq{}}
+  \global\set commutativeNames = {\seq{}}
+  \global\set commutativeNeeds = {\seq{}}
+  \global\set commutativeExtra = {\map{}}
+  \global\set commutativeArrows = {\seq{}}
+  \global\set commutativeLabels = {\seq{}}
+  \global\set commutativeCorners = {\seq{}}
+  \global\set commutativeWays = {\seq{}}
+  \global\set commutativeRow = {0}
+  \global\set commutativeColumn = {0}}
+\commutativeClear
+
+\newcommand{\commutativeKept}{
+  \set kept = {\seq{}}
+  \set kept = {append(kept, commutativeCells)}
+  \set kept = {append(kept, commutativeNames)}
+  \set kept = {append(kept, commutativeNeeds)}
+  \set kept = {append(kept, commutativeExtra)}
+  \set kept = {append(kept, commutativeArrows)}
+  \set kept = {append(kept, commutativeLabels)}
+  \set kept = {append(kept, commutativeCorners)}
+  \set kept = {append(kept, commutativeWays)}
+  \set kept = {append(kept, commutativeRow)}
+  \the{append(kept, commutativeColumn)}}
+
+\newcommand{\commutativeRestore}[kept: value]{
+  \global\set commutativeCells = {kept[1]}
+  \global\set commutativeNames = {kept[2]}
+  \global\set commutativeNeeds = {kept[3]}
+  \global\set commutativeExtra = {kept[4]}
+  \global\set commutativeArrows = {kept[5]}
+  \global\set commutativeLabels = {kept[6]}
+  \global\set commutativeCorners = {kept[7]}
+  \global\set commutativeWays = {kept[8]}
+  \global\set commutativeRow = {kept[9]}
+  \global\set commutativeColumn = {kept[10]}}
+
+// ---- The grid --------------------------------------------------------------------
+// The rows of the grid as they are written. A \\ that is not in the formula of a cell itself, as in the words of a \text, ends a
+// line as it always does. What the two times set around the formulas is in \commutativeBefore and \commutativeAfter.
+\newcommand{\commutativeGrid}[body]{
+  \set baselineskip = {0pt}\set lineskip = {0pt}\set lineskiplimit = {0pt}\set tabskip = {0pt}
+  \let\commutativeLineEnd\\
+  \let\\\commutativeEnd
+  \halign{\commutativeNextRow\hfil$\displaystyle#$\hfil\commutativeAfter&&\commutativeNextColumn\hfil$\displaystyle#$\hfil\commutativeAfter\cr
+    \body}}
+
+\newcommand{\commutativeEnd}{\ifmath{\cr\commutativeRowSpace}{\commutativeLineEnd}}
+// what may stand in brackets after \\ is read where the next row begins
+\newcommand{\commutativeRowSpace}[space: value = 0pt]{
+  \noalign{\global\mapset commutativeExtra {\commutativeRow}{\the{space}}}}
+
+\newcommand{\commutativeNextRow}{
+  \global\set commutativeRow = {commutativeRow + 1}
+  \global\set commutativeColumn = {1}
+  \commutativeBefore}
+\newcommand{\commutativeNextColumn}{
+  \global\set commutativeColumn = {commutativeColumn + 1}
+  \commutativeBefore}
+
+// In the drawing each cell is as high as its row, and as wide as its column and the space after that.
+\newcommand{\commutativeBefore}{
+  \if {commutativeDrawing}
+    \vrule[width=0pt, height=commutativeHeights[commutativeRow], depth=commutativeDepths[commutativeRow]]
+  \fi}
+\newcommand{\commutativeAfter}{
+  \if {commutativeDrawing}\kern{commutativeGaps[commutativeColumn]}\fi}
+
+// \commutativeMeasure{body} sets the grid and looks at how large the formulas in it are.
+\newcommand{\commutativeMeasure}[body]{
+  \commutativeClear
+  \setbox commutativeGridBox \vbox{\commutativeGrid{\body}}
+  \for\line{\boxparts commutativeGridBox}{
+    \if {line.kind = "hbox"}
+      \set cells = {\seq{}}
+      \for\cell{\line.parts}{\if {cell.kind = "hbox"}\set cells = {append(cells, commutativeExtent(cell.parts))}\fi}
+      \global\set commutativeCells = {append(commutativeCells, cells)}
+    \fi}}
+
+// commutativeExtent(parts) is how wide the formula among the parts of a cell is, and how far it goes up and down from the
+// baseline. That of an empty cell is 0 wide.
+\newcommand{\commutativeExtent}[parts: value]{
+  \set edges = {\seq{}} \set high = {0pt} \set deep = {0pt}
+  \for\part{\parts}{
+    \if {part.kind = "formulaedge"}\set edges = {append(edges, part.x)}\fi
+    \set high = {max(high, part.height)}
+    \set deep = {max(deep, part.depth)}}
+  \the{\map{width {\if {size(edges) > 1}\the{last(edges) - head(edges)}\else 0pt\fi} height {\the{high}} depth {\the{deep}}}}}
+
+// \commutativePlace settles where the columns and rows are, from what the rehearsal has found. A point of the drawing is counted from the
+// place where it stands on the line of the text around it. That is as high as a row is there, so that the middle
+// between the first row and the last is on the axis of the formulas around.
+\newcommand{\commutativePlace}{
+  \setbox commutativeSign \hbox{$\vcenter{\hbox{}}$}
+  \keep\set commutativeAxis = {ht("commutativeSign")}
+  \setbox commutativeSign \hbox{$A$}
+  \set letter = {ht("commutativeSign")}
+  \keep\set commutativeRows = {size(commutativeSizes)}
+  \set longest = {0}
+  \for\line{\commutativeSizes}{\set longest = {max(longest, size(line))}}
+  \keep\set commutativeColumns = {longest}
+  // a row may be shorter than others
+  \set even = {\seq{}}
+  \for\line{\commutativeSizes}{
+    \set cells = {line}
+    \for\column{\range{size(line) + 1}{longest}}{\set cells = {append(cells, commutativeExtent(\seq{}))}}
+    \set even = {append(even, cells)}}
+  \keep\set commutativeSizes = {even}
+  \keep\set commutativeHeights = {\seq{}}
+  \keep\set commutativeDepths = {\seq{}}
+  \keep\set commutativeWidths = {\seq{}}
+  \keep\set commutativeGaps = {\seq{}}
+  \for\line{\commutativeSizes}{
+    // a row of small letters is as high as one of capitals, so that the arrows to all of a row end level
+    \keep\set commutativeHeights = {append(commutativeHeights, max(letter, commutativeLargest(line, "height")))}
+    \set below = {commutativeLargest(line, "depth")}
+    \if {forloop.index < commutativeRows}
+      \set more = {commutativeExtra[forloop.index]}
+      \set below = {below + commutativeRowGap}
+      \if {given(more)}\set below = {below + more}\fi
+    \fi
+    \keep\set commutativeDepths = {append(commutativeDepths, below)}}
+  \for\column{\range{1}{commutativeColumns}}{
+    \set wide = {0pt}
+    \for\line{\commutativeSizes}{\set wide = {max(wide, commutativeWidth(line, column))}}
+    \keep\set commutativeWidths = {append(commutativeWidths, wide)}
+    \keep\set commutativeGaps = {append(commutativeGaps, \if {column < commutativeColumns}\the{commutativeColumnGap}\else 0pt\fi)}}
+  \for\need{\commutativeNeeds}{\commutativeWiden{need}}
+  \set across = {0pt}
+  \keep\set commutativeX = {\seq{}}
+  \for\column{\range{1}{commutativeColumns}}{
+    \keep\set commutativeX = {append(commutativeX, (across + commutativeWidths[column] / 2) / 1pt)}
+    \set across = {across + commutativeWidths[column] + commutativeGaps[column]}}
+  \set down = {0pt}
+  \set lines = {\seq{}}
+  \for\line{\range{1}{commutativeRows}}{
+    \if {line > 1}\set down = {down - commutativeDepths[line - 1] - commutativeHeights[line]}\fi
+    \set lines = {append(lines, down / 1pt)}}
+  \keep\set commutativeY = {\seq{}}
+  \for\line{\range{1}{commutativeRows}}{
+    \keep\set commutativeY = {append(commutativeY, lines[line] - down / 2pt)}}}
+
+\newcommand{\commutativeLargest}[cells: value, side]{
+  \set most = {0pt}
+  \for\cell{\cells}{\set most = {max(most, cell[side])}}
+  \the{most}}
+
+\newcommand{\commutativeWidth}[cells: value, column: value]{\set cell = {cells[column]}\the{cell.width}}
+
+// \commutativeWiden{need} widens the columns from `from` to `to` until their middles are `width` apart, beside the halves of the cells
+// at both ends where it is for an arrow along the row.
+\newcommand{\commutativeWiden}[need: value]{
+  \set from = {need.from}
+  \set to = {min(need.to, commutativeColumns)}
+  \set there = {(commutativeWidths[from] + commutativeWidths[to]) / 2}
+  \set wanted = {need.width}
+  \if {need.row > 0}
+    \set wanted = {wanted + (commutativeWidth(commutativeSizes[need.row], from) + commutativeWidth(commutativeSizes[need.row], to)) / 2}
+  \fi
+  \for\column{\range{from}{to - 1}}{
+    \set there = {there + commutativeGaps[column]}
+    \if {column > from}\set there = {there + commutativeWidths[column]}\fi}
+  \if {from < to and there < wanted}
+    \for\column{\range{from}{to - 1}}{
+      \keep\set commutativeGaps = {put(commutativeGaps, column, commutativeGaps[column] + (wanted - there) / (to - from))}}
+  \fi}
+
+// ---- The commands in the cells ---------------------------------------------------
+// \arrow[label]{way} and \link, the same without a head. What they have beside the options of the other drawings:
+//
+//   other=g       a second label, on the other side
+//   hook, tail    an arrow of an injection begins with a hook or a tail; mapsto begins with a bar
+//   twoheads      an arrow of a surjection
+//   double        two lines, as of a 2-cell or an equality
+//   over          it passes over the arrows that it crosses, which stop before it
+//   snake         it goes round the end of its row and back between two rows, as the one of the snake lemma
+//
+// They begin with a \kern of nothing, as a cell may begin with one of them: a table runs what comes first in a cell before it opens that, up to what is
+// no macro, and there the number of the cell is that of the one before.
+\newcommand{\commutativeArrow}[label=, other=, hook=false, tail=false, mapsto=false, twoheads=false, heads=end, line=solid, double=false, bend: value = 0, shift: value = 0, snake=false, loop=, over=false, at: value = "", side=, name=, color=, way]{
+  \kern{0pt}
+  \if {heads not in diagramHeads}
+    \error{\diagramSays{arrow} unknown heads '\heads'; there are \diagramList{\diagramHeads}}
+  \fi
+  \set begins {\seq{}}
+  \if {hook}\set begins {\append{\begins}{hook}}\fi
+  \if {tail}\set begins {\append{\begins}{tail}}\fi
+  \if {mapsto}\set begins {\append{\begins}{mapsto}}\fi
+  \if {heads != "end"}\set begins {\append{\begins}{heads=\heads}}\fi
+  \if {size(begins) > 1}
+    \error{\diagramSays{arrow} an arrow begins in one way, and not with both \the{begins[1]} and \the{begins[2]}}
+  \fi
+  \set odd {\if {twoheads}twoheads\else\if {size(begins) > 0 and heads = "end"}\the{begins[1]}\fi\fi}
+  \if {double and given(odd)}
+    \error{\diagramSays{arrow} \odd{} is for an arrow of one line, and not for a double one}
+  \fi
+  \if {twoheads and heads != "end"}
+    \error{\diagramSays{arrow} twoheads is for an arrow with its head at the end, and not with heads=\heads}
+  \fi
+  \commutativeNote{arrow}{\label}{\other}{\if {size(begins) > 0 and heads = "end"}\the{begins[1]}\fi}{\if {twoheads}twoheads\else\heads\fi}{\line}{double}{bend}{shift}{snake}{\loop}{over}{at}{\side}{\name}{\color}{\way}}
+
+\newcommand{\commutativeLink}[label=, other=, line=solid, double=false, bend: value = 0, shift: value = 0, snake=false, loop=, over=false, at: value = "", side=, name=, color=, way]{
+  \kern{0pt}
+  \commutativeNote{link}{\label}{\other}{}{}{\line}{double}{bend}{shift}{snake}{\loop}{over}{at}{\side}{\name}{\color}{\way}}
+
+\set commutativeLineTypes {\seq{solid dashed dotted none}}
+
+// \commutativeNote{…} notes an arrow with all that its options say. In the rehearsal it notes only its name and the room that
+// its labels need, and the grid is not known yet.
+\newcommand{\commutativeNote}[command, label, other, begin, end, line, double: value, bend: value, shift: value, snake: value, loop, over: value, at: value, side, name, color, way]{
+  \if {line not in commutativeLineTypes}
+    \error{\diagramSays{\command} unknown line '\line'; there are \diagramList{\commutativeLineTypes}}
+  \fi
+  \if {given(side) and side != "on" and side not in diagramSides}
+    \error{\diagramSays{\command} unknown side '\side'; there are \diagramList{\diagramSides}, on}
+  \fi
+  \if {given(at) and not (0 <= at <= 1)}
+    \error{\diagramSays{\command} at is a part of the way, from 0 to 1, and not \at}
+  \fi
+  \if {side = "on" and given(\detokenize{\other})}
+    \error{\diagramSays{\command} other is the label on the other side, and with side=on there is none}
+  \fi
+  \if {given(loop)}\diagramSideOf{\command}{loop}{\loop}\fi
+  \if {given(name) and size(words(name)) != 1}\error{\diagramSays{\command} a name is one word, not '\name'}\fi
+  \if {given(name) and name in commutativeUsed()}\error{\diagramSays{\command} there is an arrow named '\name' already}\fi
+  \set from = {commutativeColumn} \set row = {commutativeRow}
+  \set ends = {words(way)}
+  \if {size(ends) = 2}
+    \set kind {pair}
+    \if {snake or given(loop)}\error{\diagramSays{\command} \if {snake}snake\else loop\fi{} is for an arrow from a cell, and not for one between two arrows}\fi
+    \if {commutativeDrawing}\for\one{\ends}{\commutativeNamed{\command}{\one}}\fi
+    \set to = {from} \set below = {row}
+  \else
+    \set kind {\if {given(loop)}loop\else\if {snake}snake\else cells\fi\fi}
+    \commutativeWay{\command}{\way}{\loop}
+    \set to = {from + commutativeSteps(way, "r") - commutativeSteps(way, "l")}
+    \set below = {row + commutativeSteps(way, "d") - commutativeSteps(way, "u")}
+    \if {snake and not (below > row and to < from)}
+      \error{\diagramSays{\command} snake is for a way down and to the left, as \{dll\}, and not \{\way\}}
+    \fi
+  \fi
+  \set upright = {abs(below - row) > 0 and to = from}
+  \commutativeStyledLabel{\label}{first}
+  \commutativeStyledLabel{\other}{second}
+  \set widest = {max(wd("commutativeFirst"), wd("commutativeSecond"))}
+  \if {commutativeDrawing}
+    \if {kind = "cells"}\commutativeSame{\command}{row}{from}{below}{to}{bend = 0 and shift = 0 and line != "none"}\fi
+    \global\set commutativeLabels = {append(append(commutativeLabels, commutativeFirst), commutativeSecond)}
+    \global\set commutativeArrows = {append(commutativeArrows, \map{command {\command} kind {\kind} row {\row} from {\from} below {\below} to {\to}
+      way {\way} begin {\begin} end {\end} line {\line} double {\the{double}} bend {\the{bend}} shift {\the{shift}} loop {\loop}
+      over {\the{over}} at {\the{at}} side {\side} name {\name} color {\color} first {\the{given(\detokenize{\label})}} second {\the{given(\detokenize{\other})}}})}
+  \else
+    \if {kind = "cells" and (widest > 0pt or row = below)}\commutativeRoom{row}{from}{below}{to}{widest}{\side}{given(\detokenize{\other})}\fi
+  \fi
+  \if {given(name)}\global\set commutativeNames = {append(commutativeNames, name)}\fi}
+
+// The names that arrows have so far.
+\newcommand{\commutativeUsed}{\the{\if {commutativeDrawing}\the{\seq{}}\else\the{commutativeNames}\fi}}
+
+// \commutativeStyledLabel{words}{first} sets a label in the box commutativeFirst, or commutativeSecond.
+\newcommand{\commutativeStyledLabel}[words, which]{
+  \if {which = "first"}
+    \setbox commutativeFirst \hbox{\if {given(\detokenize{\words})}$\scriptstyle\words$\fi}
+  \else
+    \setbox commutativeSecond \hbox{\if {given(\detokenize{\words})}$\scriptstyle\words$\fi}
+  \fi}
+
+// commutativeSteps(way, letter) is how often the letter is in the way.
+\newcommand{\commutativeSteps}[way, letter]{\the{size(split(way, letter)) - 1}}
+
+// \commutativeWay{command}{way}{loop} stops at a way that is none, or that leads out of the grid, where that is known.
+\newcommand{\commutativeWay}[command, way, loop]{
+  \set steps = {commutativeSteps(way, "r") + commutativeSteps(way, "l") + commutativeSteps(way, "u") + commutativeSteps(way, "d")}
+  \if {steps != size(way) or size(words(way)) > 1}
+    \error{\diagramSays{\command} unknown way '\way'; it has the letters r, l, u and d, as \{r\} or \{ddr\}, or the names of two arrows}
+  \fi
+  \set across = {commutativeSteps(way, "r") - commutativeSteps(way, "l")}
+  \set down = {commutativeSteps(way, "d") - commutativeSteps(way, "u")}
+  \if {across = 0 and down = 0 and not given(loop)}
+    \error{\diagramSays{\command} it has no way to go; \{r\} is to the next cell, and loop=above back to its own}
+  \fi
+  \if {(across != 0 or down != 0) and given(loop)}
+    \error{\diagramSays{\command} a loop ends where it begins, and has no way: \{\}, and not \{\way\}}
+  \fi
+  \if {commutativeDrawing}
+    \set to = {commutativeColumn + across}
+    \set below = {commutativeRow + down}
+    \if {not (1 <= to <= commutativeColumns)}
+      \error{\diagramSays{\command} \{\way\} leads out of the diagram: from column \the{commutativeColumn} to column \the{to}, and there \commutativeCount{commutativeColumns}{column}}
+    \fi
+    \if {not (1 <= below <= commutativeRows)}
+      \error{\diagramSays{\command} \{\way\} leads out of the diagram: from row \the{commutativeRow} to row \the{below}, and there \commutativeCount{commutativeRows}{row}}
+    \fi
+  \fi}
+
+\newcommand{\commutativeCount}[count: value, word]{\if {count = 1}is 1 \word\else are \the{count} \word{}s\fi}
+
+// \commutativeNamed{command}{name} stops at a name that no arrow has.
+\newcommand{\commutativeNamed}[command, name]{
+  \if {name not in commutativeKnown}
+    \if {size(commutativeKnown) = 0}
+      \error{\diagramSays{\command} '\name' names nothing; no arrow has a name}
+    \else
+      \error{\diagramSays{\command} '\name' names nothing; there are \diagramList{\commutativeKnown}}
+    \fi
+  \fi}
+
+// \commutativeSame{…} warns of two straight arrows between the same cells, which are one on the page.
+\newcommand{\commutativeSame}[command, row: value, from: value, below: value, to: value, straight: value]{
+  \if {straight}
+    \set one = {cat(row, ".", from, "-", below, ".", to)}
+    \set back = {cat(below, ".", to, "-", row, ".", from)}
+    \if {one in commutativeWays or back in commutativeWays}
+      \diagramWarn{\command}{there is an arrow between these two cells already, and this lies on it; shift=3 on both parts them, and so does bend=20}
+    \fi
+    \global\set commutativeWays = {append(commutativeWays, one)}
+  \fi}
+
+// \commutativeRoom{…} notes how far the middles of two columns are to be apart for a label of this width, so that it is no
+// longer than the arrow under it, and that one beside an upright arrow is clear of the next column.
+\newcommand{\commutativeRoom}[row: value, from: value, below: value, to: value, width: value, side, both: value]{
+  \if {row = below}
+    \commutativeNeed{min(from, to)}{max(from, to)}{width + 2 * commutativesep + 1.2em}{row}
+  \else
+    \if {from = to}
+      \if {from > 1 and (side = "left" or both)}\commutativeNeed{from - 1}{from}{width + commutativelabelsep + 0.6em}{0}\fi
+      \if {side != "left" and side != "on" or both}\commutativeNeed{from}{from + 1}{width + commutativelabelsep + 0.6em}{0}\fi
+    \fi
+  \fi}
+
+\newcommand{\commutativeNeed}[from: value, to: value, width: value, row: value]{
+  \global\set commutativeNeeds = {append(commutativeNeeds, \map{from {\the{from}} to {\the{to}} width {\the{width}} row {\the{row}}})}}
+
+// \corner{dr} marks the cell as the corner of a pullback, whose square is down and to the right of it; of a pushout it is {ul}.
+\set commutativeCornerWays {\seq{dr dl ur ul rd ld ru lu}}
+\newcommand{\commutativeCorner}[color=, way]{
+  \kern{0pt}
+  \if {way not in commutativeCornerWays}
+    \error{\diagramSays{corner} unknown way '\way'; there are dr, dl, ur, ul}
+  \fi
+  \if {commutativeDrawing}
+    \global\set commutativeCorners = {append(commutativeCorners, \map{row {\the{commutativeRow}} column {\the{commutativeColumn}}
+      across {\if {"r" in way}1\else -1\fi} up {\if {"u" in way}1\else -1\fi} color {\color}})}
+  \fi}
+
+// ---- The arrows ------------------------------------------------------------------
+// \commutativeDraw{body} sets the grid and draws the arrows that its cells have noted. Each has a line that is measured first, and
+// then drawn without what is cut out of it: where its head and its tail are, where a label is on it, and where another
+// passes over it.
+\newcommand{\commutativeDraw}[body]{
+  \commutativeClear
+  \setbox commutativeGridBox \vbox{\commutativeGrid{\body}}
+  \commutativeSigns
+  \set sep = {commutativesep / 1pt}
+  \picture[baseline=0]{
+    \at[anchor=baseline]{(0, commutativeY[commutativeRows])}{\box commutativeGridBox}
+    \for\mark{\commutativeCorners}{\commutativeDrawCorner{mark}{sep}}
+    // an arrow between two others is measured when they have been
+    \set lines = {\seq{}}
+    \for\item{\commutativeArrows}{\set lines = {append(lines, \if {given(item.name)}\the{item.name}\else commutative\the{forloop.index}\fi)}}
+    \for\item{\commutativeArrows}{\if {item.kind != "pair"}\commutativeLay{\the{lines[forloop.index]}}{item}{sep}\fi}
+    \for\item{\commutativeArrows}{\if {item.kind = "pair"}\commutativeLayBetween{\the{lines[forloop.index]}}{item}{sep}\fi}
+    \for\item{\commutativeArrows}{\commutativeDrawArrow{forloop.index}{item}{lines}}}}
+
+// The signs of the math font that arrows are cut from, as outlines with the tip of their head at 0 0, and what is measured of
+// them: commutativeThin, how thick the line of an arrow is, and commutativeApart, how far each of two is from their middle.
+\newcommand{\commutativeSigns}{
+  \keep\set commutativePlain = {commutativeSignOf(\textoutline{(0, 0)}{$\rightarrow$})}
+  \keep\set commutativeTwice = {commutativeSignOf(\textoutline{(0, 0)}{$\Rightarrow$})}
+  \set lines = {commutativeLevel(commutativePlain)}
+  \keep\set commutativeThin = {2 * maximum(lines)}
+  \set lines = {commutativeLevel(commutativeTwice)}
+  \keep\set commutativeApart = {(maximum(lines) + minimum(lines)) / 2}}
+
+// commutativeSignOf(outline) moves the outline of a sign to where the tip of its head is at 0 0.
+\newcommand{\commutativeSignOf}[outline: value]{
+  \set tip = {head(outline)}
+  \set tip = {tip.to}
+  \for\piece{\outline}{\if {xof(piece.to) > xof(tip)}\set tip = {piece.to}\fi}
+  \set moved = {\seq{}}
+  \for\piece{\outline}{
+    \set points = {\seq{}}
+    \for\point{\piece.controls}{\set points = {append(points, psub(point, tip))}}
+    \set points = {append(points, psub(piece.to, tip))}
+    \set moved = {append(moved, \map{kind {\piece.kind} points {\points}})}}
+  \the{moved}}
+
+// commutativeLevel(sign) is how far its long level lines are from its axis.
+\newcommand{\commutativeLevel}[sign: value]{
+  \set found = {\seq{}}
+  \set before = {point("0 0")}
+  \for\piece{\sign}{
+    \set here = {last(piece.points)}
+    \if {piece.kind = "line" and abs(xof(here) - xof(before)) > 0.15em / 1pt}
+      \set found = {append(found, abs(yof(here)))}
+    \fi
+    \set before = {here}}
+  \the{found}}
+
+// commutativeCut(sign, side) is the head of a sign, or with "left" what it begins with: the sign without the line between them. The tip
+// of a head is at 0 0, and so is the left end of a tail; `length` is how much of the line either covers.
+\newcommand{\commutativeCut}[sign: value, side]{
+  // a hook may go over into its line without an end
+  \set lines = {commutativeLevel(sign)}
+  \set edge = {\if {size(lines) > 0}\the{maximum(lines)}\else\the{commutativeThin / 2}\fi}
+  \set near = {0.005em / 1pt}
+  \set left = {0}
+  \for\piece{\sign}{\for\point{\piece.points}{\set left = {min(left, xof(point))}}}
+  // where the line begins: beside the last point that is higher or lower than the line is thick
+  \set from = {left / 2}
+  \set here = {from}
+  \for\piece{\sign}{\for\point{\piece.points}{
+    \if {abs(yof(point)) > edge + near}
+      \if {side = "left" and xof(point) < from and (here = from or xof(point) > here)}\set here = {xof(point)}\fi
+      \if {side = "right" and xof(point) > from and (here = from or xof(point) < here)}\set here = {xof(point)}\fi
+    \fi}}
+  // what is beyond it is drawn together into the end of the line there
+  \set pieces = {\seq{}}
+  \for\piece{\sign}{
+    \set points = {\seq{}}
+    \for\point{\piece.points}{
+      \set x = {xof(point)} \set y = {yof(point)}
+      \if {side = "left" and x > here or side = "right" and x < here}
+        \set x = {here} \set y = {max(0 - edge, min(edge, y))}
+      \fi
+      \if {side = "left"}\set x = {x - left}\fi
+      \set points = {append(points, \point{(x, y)})}}
+    \set pieces = {append(pieces, \map{kind {\piece.kind} points {\points}})}}
+  \the{\map{pieces {\pieces} length {\if {side = "left"}\the{here - left}\else\the{0 - here}\fi}}}}
+
+// \commutativeSetSign{cut}{point}{angle}{flip} draws one, turned, and upside down where `flip` is -1.
+\newcommand{\commutativeSetSign}[cut: value, place: value, angle: value, flip: value]{
+  \group{
+    \nostroke\fill{\commutativeInk}
+    \translate{(xof(place), yof(place))}\rotate{\the{angle}}\scale{1 \the{flip}}
+    \path{\for\piece{\cut.pieces}{
+      \set points = {piece.points}
+      \set to = {last(points)}
+      \if {piece.kind = "move"}\moveto{(xof(to), yof(to))}\fi
+      \if {piece.kind = "line"}\lineto{(xof(to), yof(to))}\fi
+      \if {piece.kind = "close"}\close\fi
+      \if {piece.kind = "curve" and size(points) = 2}\set a = {points[1]}\quadto{(xof(a), yof(a)) (xof(to), yof(to))}\fi
+      \if {piece.kind = "curve" and size(points) = 3}\set a = {points[1]}\set b = {points[2]}\curveto{(xof(a), yof(a)) (xof(b), yof(b)) (xof(to), yof(to))}\fi}}}}
+
+// commutativeReach(row, column, x, y, angle, sep) is how far it is from a point x y beside the middle of a cell, going at an angle, to where
+// an arrow begins or ends: `sep` from the formula on every side of it, round its corners too.
+\newcommand{\commutativeReach}[row: value, column: value, x: value, y: value, angle: value, sep: value]{
+  \set cells = {commutativeSizes[row]}
+  \set cell = {cells[column]}
+  \if {cell.width = 0pt}0\else
+    \set half = {cell.width / 2pt}
+    \set high = {(commutativeHigh(row, column) - commutativeAxis) / 1pt}
+    \set deep = {(cell.depth + commutativeAxis) / 1pt}
+    \set across = {cosd(angle)}
+    \set up = {sind(angle)}
+    \set far = {100000}
+    \if {abs(across) > 0.0001}
+      \set side = {(\if {across > 0}\the{half + sep}\else\the{0 - half - sep}\fi - x) / across}
+      \if {side > 0}\set far = {min(far, side)}\fi
+    \fi
+    \if {abs(up) > 0.0001}
+      \set side = {(\if {up > 0}\the{high + sep}\else\the{0 - deep - sep}\fi - y) / up}
+      \if {side > 0}\set far = {min(far, side)}\fi
+    \fi
+    \set toX = {x + far * across}
+    \set toY = {y + far * up}
+    \if {abs(toX) > half and (toY > high or toY < 0 - deep)}
+      \set fromX = {x - half * sign(toX)}
+      \set fromY = {y - \if {toY > 0}\the{high}\else\the{0 - deep}\fi}
+      \set along = {fromX * across + fromY * up}
+      \set far = {0 - along + sqrt(max(0, along * along - fromX * fromX - fromY * fromY + sep * sep))}
+    \fi
+    \the{far}
+  \fi}
+
+// commutativeHigh(row, column) is how high the formula of a cell counts: a capital at least.
+\newcommand{\commutativeHigh}[row: value, column: value]{
+  \setbox commutativeSign \hbox{$A$}
+  \set cells = {commutativeSizes[row]}
+  \set cell = {cells[column]}
+  \the{max(cell.height, ht("commutativeSign"))}}
+
+// commutativeMiddle(row, column) is the middle of a cell, on the axis of its formula.
+\newcommand{\commutativeMiddle}[row: value, column: value]{
+  \the{\point{(commutativeX[column], commutativeY[row] + commutativeAxis / 1pt)}}}
+
+// commutativeFrom(row, column, aside, angle, sep) is where an arrow leaves a cell at an angle, or comes to it; `aside` is a point that
+// its line is shifted by.
+\newcommand{\commutativeFrom}[row: value, column: value, aside: value, angle: value, sep: value]{
+  \set far = {commutativeReach(row, column, xof(aside), yof(aside), angle, sep)}
+  \set start = {padd(commutativeMiddle(row, column), aside)}
+  \the{\point{(xof(start) + far * cosd(angle), yof(start) + far * sind(angle))}}}
+
+// \commutativeLay{line}{arrow}{sep} measures the line of an arrow from cell to cell, which has the name `line` from then on.
+\newcommand{\commutativeLay}[line, arrow: value, sep: value]{
+  \set start = {commutativeMiddle(arrow.row, arrow.from)}
+  \if {arrow.kind = "loop"}
+    \set out = {commutativeAngles[arrow.loop]}
+    \set still = {\point{(0, 0)}}
+    \set here = {commutativeFrom(arrow.row, arrow.from, still, out + 30, sep)}
+    \set there = {commutativeFrom(arrow.row, arrow.from, still, out - 30, sep)}
+    \set far = {diagramloopheight / 1pt}
+    \set length = {\pathlength{\global\path[name={\line}]{\moveto{(xof(here), yof(here))}
+      \curveto{(xof(here) + far * cosd(out + 30), yof(here) + far * sind(out + 30)) (xof(there) + far * cosd(out - 30), yof(there) + far * sind(out - 30)) (xof(there), yof(there))}}}}
+  \else \if {arrow.kind = "snake"}
+    \commutativeLaySnake{\line}{arrow}{sep}
+  \else
+    \set end = {commutativeMiddle(arrow.below, arrow.to)}
+    \set way = {psub(end, start)}
+    \set angle = {atan2d(yof(way), xof(way))}
+    \set aside = {\point{(0 - arrow.shift * sind(angle), arrow.shift * cosd(angle))}}
+    \set here = {commutativeFrom(arrow.row, arrow.from, aside, angle + arrow.bend, sep)}
+    \set there = {commutativeFrom(arrow.below, arrow.to, aside, angle + 180 - arrow.bend, sep)}
+    \commutativeLayLine{\line}{here}{there}{angle}{arrow.bend}
+    \set long = {(xof(there) - xof(here)) * cosd(angle) + (yof(there) - yof(here)) * sind(angle)}
+    \if {arrow.line != "none" and long < 0.6em / 1pt}
+      \diagramWarn{\the{arrow.command}}{there is no room for the one \{\the{arrow.way}\} in row \the{arrow.row}, column \the{arrow.from}; a larger \if {arrow.row = arrow.below}columngap\else rowgap\fi{} makes some}
+    \fi
+  \fi\fi}
+
+\set commutativeAngles {\map{above 90 below 270 left 180 right 0}}
+
+// \commutativeLayLine{line}{here}{there}{angle}{bend} measures a straight line, or a curve that leaves `bend` degrees to the left of an angle.
+\newcommand{\commutativeLayLine}[line, here: value, there: value, angle: value, bend: value]{
+  \if {bend = 0}
+    \set length = {\pathlength{\global\connector[name={\line}]{(xof(here), yof(here))}{(xof(there), yof(there))}}}
+  \else
+    \set length = {\pathlength{\global\connector[name={\line}, out={\the{angle + bend}}, in={\the{angle + 180 - bend}}]{(xof(here), yof(here))}{(xof(there), yof(there))}}}
+  \fi}
+
+// \commutativeLayBetween{line}{arrow}{sep} measures the line of one from the middle of an arrow to that of another.
+\newcommand{\commutativeLayBetween}[line, arrow: value, sep: value]{
+  \set ends = {words(arrow.way)}
+  \for\one{\ends}{
+    \if {not given(namedas(one))}
+      \error{\diagramSays{\the{arrow.command}} '\one' is itself between two arrows; write it before this one}
+    \fi}
+  \set here = {\pathpoint{0.5}{\pathof{\the{ends[1]}}}}
+  \set there = {\pathpoint{0.5}{\pathof{\the{ends[2]}}}}
+  // between two curves that join the same cells it goes straight across, though their middles may be a little apart
+  \set one = {commutativeJoins(ends[1])}
+  \set other = {commutativeJoins(ends[2])}
+  \if {size(one) > 0 and size(other) > 0}
+    \if {one[1] = other[1] and one[2] = other[2]}
+      \set along = {pnormalize(psub(commutativeMiddle(one[1].row, one[1].column), commutativeMiddle(one[2].row, one[2].column)))}
+      \set way = {psub(there, here)}
+      \set half = {(xof(way) * xof(along) + yof(way) * yof(along)) / 2}
+      \set here = {padd(here, pscale(along, half))}
+      \set there = {psub(there, pscale(along, half))}
+    \fi
+  \fi
+  \set way = {psub(there, here)}
+  \set angle = {atan2d(yof(way), xof(way))}
+  \set aside = {\point{(0 - arrow.shift * sind(angle), arrow.shift * cosd(angle))}}
+  \set here = {padd(here, aside)}
+  \set there = {padd(there, aside)}
+  \set here = {\point{(xof(here) + sep * cosd(angle + arrow.bend), yof(here) + sep * sind(angle + arrow.bend))}}
+  \set there = {\point{(xof(there) - sep * cosd(angle - arrow.bend), yof(there) - sep * sind(angle - arrow.bend))}}
+  \commutativeLayLine{\line}{here}{there}{angle}{arrow.bend}}
+
+// commutativeJoins(name) is the two cells that an arrow joins, the upper or left one first, and nothing for one that is not from a cell to
+// another.
+\newcommand{\commutativeJoins}[name]{
+  \set cells = {\seq{}}
+  \for\arrow{\commutativeArrows}{
+    \if {arrow.name = name and arrow.kind = "cells"}
+      \set cells = {append(cells, \map{row {\the{arrow.row}} column {\the{arrow.from}}})}
+      \set end = {\map{row {\the{arrow.below}} column {\the{arrow.to}}}}
+      \set cells = {\if {arrow.below < arrow.row or arrow.below = arrow.row and arrow.to < arrow.from}\the{prepend(cells, end)}\else\the{append(cells, end)}\fi}
+    \fi}
+  \the{cells}}
+
+// \commutativeLaySnake{line}{arrow}{sep} measures one that leaves its row at the right, goes back in the middle between two rows, and
+// comes to its end from the left.
+\newcommand{\commutativeLaySnake}[line, arrow: value, sep: value]{
+  \set start = {commutativeMiddle(arrow.row, arrow.from)}
+  \set end = {commutativeMiddle(arrow.below, arrow.to)}
+  \set em = {1em / 1pt}
+  \set right = {commutativeX[arrow.from] + commutativeWidths[arrow.from] / 2pt + sep + 0.9 * em}
+  \set left = {commutativeX[arrow.to] - commutativeWidths[arrow.to] / 2pt - sep - 1.2 * em}
+  \set level = {commutativeSnakeLevel(arrow)}
+  \set here = {commutativeFrom(arrow.row, arrow.from, \point{(0, 0)}, 0, sep)}
+  \set there = {commutativeFrom(arrow.below, arrow.to, \point{(0, 0)}, 180, sep)}
+  \set length = {\pathlength{\global\polyline[name={\line}, radius={\the{0.5 * em}}]{(xof(here), yof(here)) (right, yof(here)) (right, level) (left, level) (left, yof(there)) (xof(there), yof(there))}}}}
+
+// commutativeSnakeLevel(arrow) is the height at which it goes back: between the formulas of the two rows in the middle.
+\newcommand{\commutativeSnakeLevel}[arrow: value]{
+  \set row = {floor((arrow.row + arrow.below) / 2)}
+  \set low = {commutativeY[row] - commutativeLargest(commutativeSizes[row], "depth") / 1pt}
+  \set high = {commutativeY[row + 1] + commutativeHeights[row + 1] / 1pt}
+  \the{(low + high) / 2}}
+
+\newcommand{\commutativeInk}{\drawingInk{\if {given(commutativeColor)}\commutativeColor\else\diagramcolor\fi}}
+
+// \commutativeDrawArrow{index}{arrow}{lines} draws an arrow and its labels.
+\newcommand{\commutativeDrawArrow}[index: value, arrow: value, lines: value]{
+  \set line {\the{lines[index]}}
+  \set commutativeColor {\the{arrow.color}}
+  \set length = {\pathlength{\pathof{\line}}}
+  \set angle = {\pathangle{0.5}{\pathof{\line}}}
+  \set cuts = {\seq{}}
+  \if {arrow.line != "none"}
+    \set atEnd = {0} \set atStart = {0}
+    \if {arrow.end = "end" or arrow.end = "both" or arrow.end = "twoheads"}
+      \if {arrow.end = "twoheads"}
+        \set cut = {commutativeCut(commutativeSignOf(\textoutline{(0, 0)}{$\twoheadrightarrow$}), "right")}
+      \else
+        \set cut = {commutativeCut(\if {arrow.double}\the{commutativeTwice}\else\the{commutativePlain}\fi, "right")}
+      \fi
+      \set atEnd = {cut.length}
+      \commutativeSetSign{cut}{\pathpoint{1}{\pathof{\line}}}{commutativeTurn(line, 1 - atEnd / length, 1)}{1}
+    \fi
+    \if {arrow.end = "start" or arrow.end = "both"}
+      \set cut = {commutativeCut(\if {arrow.double}\the{commutativeTwice}\else\the{commutativePlain}\fi, "right")}
+      \set atStart = {cut.length}
+      \commutativeSetSign{cut}{\pathpoint{0}{\pathof{\line}}}{commutativeTurn(line, atStart / length, 0)}{1}
+    \fi
+    \if {given(arrow.begin)}
+      \set cut = {commutativeCut(commutativeSignOf(commutativeBeginning(arrow.begin)), "left")}
+      \set atStart = {cut.length}
+      \set turn = {commutativeTurn(line, 0, atStart / length)}
+      // a hook is above the arrow, whichever way that goes
+      \commutativeSetSign{cut}{\pathpoint{0}{\pathof{\line}}}{turn}{\if {cosd(turn) < -0.01}-1\else 1\fi}
+    \fi
+    \set cuts = {append(cuts, \point{(-1, atStart - 0.1)})}
+    \set cuts = {append(cuts, \point{(length - atEnd + 0.1, length + 1)})}
+    \if {arrow.first and arrow.side = "on"}
+      \set half = {commutativeCovers(2 * index - 1, angle)}
+      \set at = {length * commutativeLabelAt(arrow, line)}
+      \set cuts = {append(cuts, \point{(at - half, at + half)})}
+    \fi
+    \set cuts = {concat(cuts, commutativeCrossings(index, lines, length))}
+    \commutativeStroke{\line}{arrow}{length}{cuts}
+  \fi
+  \if {arrow.first}\commutativeLabel{\line}{arrow}{2 * index - 1}{\if {given(arrow.side)}\the{arrow.side}\else\the{commutativeSide(arrow, angle)}\fi}\fi
+  \if {arrow.second}\commutativeLabel{\line}{arrow}{2 * index}{\the{diagramOpposite[\if {given(arrow.side)}\the{arrow.side}\else\the{commutativeSide(arrow, angle)}\fi]}}\fi}
+
+// commutativeBeginning(name) is the outline of the sign that begins so.
+\newcommand{\commutativeBeginning}[name]{
+  \if {name = "hook"}\the{\textoutline{(0, 0)}{$\hookrightarrow$}}\fi
+  \if {name = "tail"}\the{\textoutline{(0, 0)}{$\rightarrowtail$}}\fi
+  \if {name = "mapsto"}\the{\textoutline{(0, 0)}{$\mapsto$}}\fi}
+
+// commutativeTurn(line, a, b) is the angle from the point at one part of a line to that at another.
+\newcommand{\commutativeTurn}[line, a: value, b: value]{
+  \set way = {psub(\pathpoint{\the{min(1, max(0, b))}}{\pathof{\line}}, \pathpoint{\the{min(1, max(0, a))}}{\pathof{\line}})}
+  \the{atan2d(yof(way), xof(way))}}
+
+// \commutativeStroke{line}{arrow}{length}{cuts} draws what the cuts leave of a line. Dashes are fitted to each part, so that it begins
+// and ends with one.
+\newcommand{\commutativeStroke}[line, arrow: value, length: value, cuts: value]{
+  \group{
+    \nofill\stroke{\commutativeInk}\linethickness{\the{commutativeThin}}\linecap{butt}
+    \set from = {0}
+    \for\cut{\sort[by=c -> xof(c)]{\cuts}}{
+      \if {xof(cut) > from + 0.01}\commutativePart{\line}{arrow}{length}{from}{min(xof(cut), length)}\fi
+      \set from = {max(from, yof(cut))}}}}
+
+\newcommand{\commutativePart}[line, arrow: value, length: value, from: value, to: value]{
+  \set em = {1em / 1pt}
+  \if {arrow.line != "solid"}
+    \set on = {\if {arrow.line = "dashed"}\the{0.3 * em}\else\the{commutativeThin}\fi}
+    \set off = {0.2 * em}
+    \set turns = {max(1, round((to - from + off) / (on + off)))}
+    \set fitted = {(to - from) / (turns * (on + off) - off)}
+    \dash{{on * fitted} {off * fitted}}
+  \fi
+  \if {arrow.double}
+    \offsetpath{commutativeApart}{\subpath[from=\the{from / length}, to=\the{to / length}]{\pathof{\line}}}
+    \offsetpath{0 - commutativeApart}{\subpath[from=\the{from / length}, to=\the{to / length}]{\pathof{\line}}}
+  \else
+    \subpath[from=\the{from / length}, to=\the{to / length}]{\pathof{\line}}
+  \fi}
+
+// commutativeCrossings(index, lines, length) is what is cut out of a line where others pass over it. Of two that both
+// pass over, the later one does.
+\newcommand{\commutativeCrossings}[index: value, lines: value, length: value]{
+  \set cuts = {\seq{}}
+  \set own = {commutativeArrows[index]}
+  \for\other{\range{1}{size(lines)}}{
+    \set arrow = {commutativeArrows[other]}
+    \if {other != index and arrow.over and arrow.line != "none" and (not own.over or other > index)}
+      \set above {\the{lines[other]}}
+      \set below {\the{lines[index]}}
+      \for\place{\pmeetpaths{\pathof{\below}}{\pathof{\above}}}{
+        \set here = {\pathfraction{\the{place}}{\pathof{\below}}}
+        \set there = {\pathfraction{\the{place}}{\pathof{\above}}}
+        \set across = {abs(sind(\pathangle{\the{here}}{\pathof{\below}} - \pathangle{\the{there}}{\pathof{\above}}))}
+        \set half = {(commutativecrossgap / 1pt + \if {arrow.double}\the{commutativeApart}\else 0\fi) / max(0.3, across)}
+        \set cuts = {append(cuts, \point{(here * length - half, here * length + half)})}}
+    \fi}
+  \the{cuts}}
+
+// ---- Labels ----------------------------------------------------------------------
+// commutativeSide(arrow, angle) is the side of a label that was given none: outside a curve, and else above, or at the right of an arrow
+// that goes more up or down than across.
+\newcommand{\commutativeSide}[arrow: value, angle: value]{
+  \if {arrow.kind = "loop"}\the{arrow.loop}\else
+    \set turned = {angle + \if {arrow.bend < 0}-90\else 90\fi}
+    \if {abs(cosd(angle)) >= abs(sind(angle))}
+      \if {arrow.bend = 0 or sind(turned) > 0}above\else below\fi
+    \else
+      \if {arrow.bend = 0 or cosd(turned) > 0}right\else left\fi
+    \fi
+  \fi}
+
+// commutativeLabelAt(arrow, line) is the part of the line that a label is at: between two columns for one that goes back
+// between two rows.
+\newcommand{\commutativeLabelAt}[arrow: value, line]{
+  \if {given(arrow.at)}\the{arrow.at}\else
+    \if {arrow.kind = "snake"}
+      \set column = {floor((arrow.from + arrow.to) / 2)}
+      \pathfraction{((commutativeX[column] + commutativeX[column + 1]) / 2, commutativeSnakeLevel(arrow))}{\pathof{\line}}
+    \else 0.5\fi
+  \fi}
+
+// commutativeCovers(which, angle) is half of how much a label covers of a line that goes through its middle at an angle.
+\newcommand{\commutativeCovers}[which: value, angle: value]{
+  \set words = {commutativeLabels[which]}
+  \set half = {(wd("words") / 2 + 0.25em) / 1pt}
+  \set high = {((ht("words") + dp("words")) / 2 + 0.2em) / 1pt}
+  \the{min(half / max(0.0001, abs(cosd(angle))), high / max(0.0001, abs(sind(angle))))}}
+
+// \commutativeLabel{line}{arrow}{which}{side} sets a label beside a line. Above or below a level one it counts as high and as
+// deep as the letters f and g at least, so that the labels of a row stand on one baseline.
+\newcommand{\commutativeLabel}[line, arrow: value, which: value, side]{
+  \set words = {commutativeLabels[which]}
+  \set place {\the{commutativeLabelAt(arrow, line)}}
+  \if {side = "on"}
+    \beside[of={\line}, at={\place}, side=on]{\copy words}
+  \else
+    \set high = {ht("words")} \set deep = {dp("words")}
+    \if {abs(sind(\pathangle{\place}{\pathof{\line}})) < 0.1}
+      \setbox commutativeSign \hbox{$\scriptstyle fg$}
+      \set high = {max(high, ht("commutativeSign"))} \set deep = {max(deep, dp("commutativeSign"))}
+    \fi
+    \beside[of={\line}, at={\place}, side={\side}, gap={\the{commutativelabelsep / 1pt + \if {arrow.double}\the{commutativeApart}\else 0\fi}}]{\vrule[width=0pt, height=high, depth=deep]\smash{\copy words}}
+  \fi}
+
+// \commutativeDrawCorner{mark}{sep} draws the two lines of a corner.
+\newcommand{\commutativeDrawCorner}[mark: value, sep: value]{
+  \set commutativeColor {\the{mark.color}}
+  \set middle = {commutativeMiddle(mark.row, mark.column)}
+  \set long = {commutativecornersize / 1pt}
+  \set x = {xof(middle) + mark.across * (sep + 1.2 * long)}
+  \set y = {yof(middle) + mark.up * (commutativeReach(mark.row, mark.column, 0, 0, 90 * mark.up, sep) + long)}
+  \group{
+    \nofill\stroke{\commutativeInk}\linethickness{\the{commutativeThin}}
+    \polyline{(x - mark.across * long, y) (x, y) (x, y - mark.up * long)}}}

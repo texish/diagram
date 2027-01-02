@@ -1,0 +1,469 @@
+module diagram
+
+// The `\commutativediagram` of the package: where the formulas and the arrows are, what the options of an arrow change, and
+// what is said of a mistake. In the font of these tests every character is 6 wide, 8 high and 2 deep, so the sign of an
+// arrow is a box too, and the head that is cut from it covers 3 of the line.
+import avin.math
+
+import texish.testing.{
+  assertNear,
+  attempt as attempted,
+  diagrams,
+  diagram,
+  mistakeIn,
+  runsIn,
+  Diagram,
+  Point as Spot,
+  tone,
+}
+
+// The measures that these tests count with, in points: columns of one letter are 46 apart, rows of them 40, and a line begins
+// 5 from a letter.
+private val grid =
+  raw"\set commutativecolumngap {40}\set commutativerowgap {30}\set commutativesep {5}\set commutativelabelsep {2}"
+    + raw"\set commutativecrossgap {4}\set commutativecornersize {6}"
+
+private document(body: string, options: string = "", before: string = "") -> string =
+  raw"\usepackage{diagram}"
+    + grid
+    + before
+    + "\n\\commutativediagram"
+    + bracketed(options)
+    + s"{$body}\n"
+
+private made(body: string, options: string = "", before: string = "") -> Diagram =
+  diagram(document(body, options, before))
+
+private type Line = (Spot, Spot)
+
+private same(a: real, b: real) -> bool = math.abs(a - b) < 0.01
+
+// The straight lines of a drawing. A head and a tail have a fill, and no stroke.
+private linesOf(drawing: Diagram) -> Vector[Line] =
+  drawing.shapes
+    .filter(shape -> shape.stroke.isDefined and shape.points.length == 2)
+    .map(shape -> (shape.points(0), shape.points(1)))
+
+// Checks that these are the straight lines of a drawing, in their order.
+private draws(drawing: Diagram, wanted: Line*)
+  val found = linesOf(drawing)
+  val alike = found.length == wanted.length
+    and found.zip(wanted.toVector).forall((a, b) ->
+      same(a.0.0, b.0.0) and same(a.0.1, b.0.1) and same(a.1.0, b.1.0) and same(a.1.1, b.1.1))
+  if not alike then fail(s"$found are not ${wanted.toVector}")
+
+// How many heads, tails and the like a drawing has.
+private signs(drawing: Diagram) -> int =
+  drawing.shapes.count(shape -> shape.fill.isDefined and shape.stroke.isEmpty)
+
+// The axis of a formula above its baseline, as high as an arrow in the first of one row is.
+private val axis = linesOf(made(raw"A \link{r} & B")).head.0.1
+
+// What is said of a mistake in a document of two lines, and its column in the second, which begins with
+// `\commutativediagram{`.
+private said(body: string, options: string = "") -> (string, int)
+  val wrong = mistakeIn(document(body, options))
+  (wrong.message, wrong.position.fold(0, _.column))
+
+private warned(body: string, options: string = "") -> Vector[string] =
+  attempted(document(body, options)).sound.warnings
+
+private val first = "\\commutativediagram{".charCount + 1
+
+@test("the arrows of a square go from formula to formula on the axis and down the middle")
+square()
+  val drawing = made(raw"A \arrow{r} \arrow{d} & B \arrow{d} \\ C \arrow{r} & D")
+  val (top, bottom) = (20.0 + axis, axis - 20.0)
+  // each ends 5 from the next letter, and its head covers 2.9 of it
+  draws(
+    drawing,
+    ((11.0, top), (38.1, top)),
+    ((3.0, 13.0), (3.0, -4.1)),
+    ((49.0, 13.0), (49.0, -4.1)),
+    ((11.0, bottom), (38.1, bottom)),
+  )
+  assertEq(signs(drawing), 4)
+
+@test("a row stands on the line of the text around it, and several have their middle there")
+baseline()
+  val one = attempted(document("A & B")).sound.wordsOn(0)
+  val text = attempted(raw"\usepackage{diagram}x \commutativediagram{A}").sound.wordsOn(0)
+  assertEq(text.map(_.y).distinct.length, 1)
+  assertEq(one.map(_.y).distinct.length, 1)
+  val three =
+    attempted(raw"\usepackage{diagram}x \commutativediagram{A \\ B \\ C}").sound.wordsOn(0)
+  val at = three.map(_.y)
+  assert(same(at(0), at(2)), s"$at")
+  assert(same(at(0) - at(1), at(3) - at(0)), s"$at")
+
+@test("a diagonal leaves beside the corner of a formula, as far from it as the others are")
+triangle()
+  val drawing = made(raw"A \link{rr} \link{dr} & & B \link{dl} \\ & C")
+  val lines = linesOf(drawing)
+  assertEq(lines.length, 3)
+  val ((x, y), (toX, toY)) = lines(1)
+  // the corner of the A is at 6, 18 and that of the C at 46, -12
+  assert(same(math.hypot(x - 6.0, y - 18.0), 5.0), s"${lines(1)}")
+  assert(same(math.hypot(toX - 46.0, toY + 12.0), 5.0), s"${lines(1)}")
+  // the other side is its mirror
+  val ((a, b), _) = lines(2)
+  assert(same(a, 98.0 - x) and same(b, y), s"$lines")
+
+@test("an exact sequence stands in one row with an arrow between each two")
+sequence()
+  val drawing =
+    made(raw"0 \arrow{r} & A \arrow[hook]{r} & B \arrow[twoheads]{r} & C \arrow{r} & 0")
+  assertEq(linesOf(drawing).map(line -> line.0.1).distinct, [axis])
+  // four heads and the hook
+  assertEq(signs(drawing), 5)
+
+@test("the arrow of the snake lemma goes round the end of its row and back between the two in the middle")
+snake()
+  val body =
+    raw"K \arrow{d} & L \arrow{d} & M \arrow{d} \arrow[\delta, snake, over]{dddll} \\ A \arrow{d} & B \arrow{d} & C \arrow{d} \\"
+      + raw" P \arrow{d} & Q \arrow{d} & R \arrow{d} \\ X & Y & Z"
+  val drawing = made(body)
+  val bent = drawing.shapes.filter(shape -> shape.stroke.isDefined and shape.points.length > 2)
+  assertEq(bent.length, 1)
+  val path = bent.head.points
+  // from the M in the first row, whose right side is at 98, to the X in the last
+  assert(same(path.head.0, 103.0), s"$path")
+  assert(same(path.head.1, 60.0 + axis), s"$path")
+  assert(same(path.last.1, axis - 60.0), s"$path")
+  // it is between the rows in the middle, and cuts the three arrows there in two
+  assert(path.exists((_, y) -> same(y, 3.0)), s"$path")
+  assertEq(linesOf(drawing).length, 9 + 3)
+
+@test("an arrow that passes over another leaves a gap in it, which is not painted over")
+cube()
+  val body =
+    raw"A \link{rr} \link{dd} \link{dr} & & B \link{dd} \link{dr} \\ & E \link[over]{rr} \link[over]{dd} & & F \link{dd} \\"
+      + raw" C \link{rr} \link{dr} & & D \link{dr} \\ & G \link{rr} & & H"
+  val drawing = made(body)
+  // twelve edges, of which two are in two parts
+  assertEq(linesOf(drawing).length, 14)
+  assertEq(signs(drawing), 0)
+  // the upright one from B, at 95, is open for 4 on both sides of the line from E to F
+  val parts = linesOf(drawing).filter(line -> same(line.0.0, 95.0) and same(line.1.0, 95.0))
+  assertEq(parts.length, 2)
+  assert(same(parts(0).1.1, 20.0 + axis + 4.0), s"$parts")
+  assert(same(parts(1).0.1, 20.0 + axis - 4.0), s"$parts")
+
+@test("columns are as wide as their widest formula, and the arrows end at each one's own")
+unequal()
+  val drawing = made(raw"A B C D E \link{d} \link{r} & X \\ Y \link{r} & Z")
+  // the first column is 30 wide
+  draws(
+    drawing,
+    ((15.0, 13.0), (15.0, -7.0)),
+    ((35.0, 20.0 + axis), (65.0, 20.0 + axis)),
+    ((23.0, axis - 20.0), (65.0, axis - 20.0)),
+  )
+
+@test("a formula that is higher and deeper makes its row so, and the arrows begin beside it")
+high()
+  val drawing = made(raw"\vcenter{\vrule[width=6pt, height=40pt]} \link{r} \link{d} & B \\ C")
+  val lines = linesOf(drawing)
+  assert(same(lines(0).0.1, lines(0).1.1), s"$lines")
+  assert(same(lines(0).0.1 - lines(1).0.1, 25.0), s"$lines")
+
+@test("a line goes to the point of an empty cell, where another may go on")
+empty()
+  val drawing = made(raw"A \link{r} & \link{d} \\ & B")
+  // the cell above B is empty, and as wide as that
+  draws(drawing, ((11.0, 20.0 + axis), (49.0, 20.0 + axis)), ((49.0, 20.0 + axis), (49.0, -7.0)))
+
+@test("a cell may begin with its arrow, and a row may be shorter or end with an end of line")
+firstInCell()
+  val usual = made(raw"A \link{d} & B \link{d} \\ C & D \link{l}")
+  val turned = made(raw"\link{d} A & \link{d} B \\ C & \link{l} D \\")
+  assertEq(linesOf(turned), linesOf(usual))
+  assertEq(linesOf(made(raw"A \\ & B \link{ul} \\ C")).length, 1)
+
+@test("space in brackets after the end of a line goes between two rows")
+rowSpace()
+  assertEq(
+    linesOf(made(raw"A \link{d} \\[10pt] B")),
+    linesOf(made(raw"A \link{d} \\ B", "rowgap=40")),
+  )
+
+@test("rows end in a cell of several lines only where the cell does")
+linesInCells()
+  val drawing =
+    made(raw"A \link{r} & \begin{pmatrix} a \\ b \end{pmatrix} \\ C & \text{\shortstack{a\\b}}")
+  assertEq(linesOf(drawing).length, 1)
+  assertEq(made(raw"\substack{a \\ b} \link{r} & D").shapes.length, 1)
+
+@test("the gaps are those of the options, and a label or an arrow that needs more has it")
+gaps()
+  draws(made(raw"A \link{r} & B", "columngap=60"), ((11.0, axis), (61.0, axis)))
+  val line = linesOf(made(raw"A \link[a b c d e f g h i j k l]{r} & B")).head
+  // twelve letters of 6 times 0.7
+  assert(line.1.0 - line.0.0 > 50.4, s"$line")
+  val narrow = linesOf(made(raw"A \arrow{r} & B", "columngap=0")).head
+  assert(narrow.1.0 > narrow.0.0, s"$narrow")
+  // a long label beside an upright arrow is clear of the next one
+  val apart = linesOf(made(raw"A \link[a b c d e f g h i j k l m n]{d} & B \link{d} \\ C & D"))
+  assert(apart(1).0.0 - apart(0).0.0 > 58.8, s"$apart")
+
+@test("a label is above a level arrow and right of an upright one, and side says otherwise")
+sides()
+  val drawing =
+    made(raw"A \link[f]{r} \link[g]{d} & B \link[h, side=left]{d} \\ C \link[k, other=m, side=below]{r} & D")
+  // the grid is the first of what is set in the drawing, and the labels come in the order of their arrows
+  at(text: string) -> Spot
+    val label = drawing.labels(1 + ["f", "g", "h", "k", "m"].indexOf(text))
+    val (dx, dy) = label.anchor offset label.box
+    (label.at.0 + dx + label.box.width / 2.0, label.at.1 - dy)
+  assert(at("f").1 > 20.0 + axis and same(at("f").0, 26.0), s"${at("f")}")
+  assert(at("g").0 > 3.0, s"${at("g")}")
+  assert(at("h").0 < 49.0, s"${at("h")}")
+  assert(at("k").1 < axis - 20.0, s"${at("k")}")
+  assert(at("m").1 > axis - 20.0, s"${at("m")}")
+
+@test("labels are in script size, and formulas")
+labelSize()
+  val drawing = made(raw"A \arrow[x]{r} & B")
+  // the label, and the letter that the arrow goes from
+  assertEq(runsIn(drawing.labels(1).box).map(_.font.size), [7.0])
+  assertEq(runsIn(drawing.labels(0).box).head.font.size, 10.0)
+
+@test("a label on the line opens it")
+across()
+  val lines = linesOf(made(raw"A \link[f, side=on]{r} & B"))
+  assertEq(lines.length, 2)
+  assert(same(lines(0).1.0 + lines(1).0.0, 52.0), s"$lines")
+  assert(lines(1).0.0 - lines(0).1.0 > 4.2, s"$lines")
+
+@test("heads and tails: each kind has its signs, and the line begins after a tail")
+kinds()
+  for (options, count) in [
+    ("", 1),
+    ("hook", 2),
+    ("tail", 2),
+    ("mapsto", 2),
+    ("twoheads", 1),
+    ("tail, twoheads", 2),
+    ("heads=both", 2),
+    ("heads=start", 1),
+    ("line=dashed", 1),
+    ("line=none", 0),
+  ]
+    assertEq(signs(made(s"A \\arrow${bracketed(options)}{r} & B")), count, options)
+  val both = linesOf(made(raw"A \arrow[heads=both]{r} & B")).head
+  assert(same(both.0.0, 13.9) and same(both.1.0, 38.1), s"$both")
+
+@test("a dashed line has dashes, and a double one is two lines beside one another")
+lineTypes()
+  assert(made(raw"A \link[line=dashed]{r} & B").dashes)
+  assert(not made(raw"A \link{r} & B").dashes)
+  val two = linesOf(made(raw"A \link[double]{r} & B"))
+  assertEq(two.length, 2)
+  assert(same(two(0).0.1 + two(1).0.1, 2.0 * axis), s"$two")
+
+@test("shift sets two arrows side by side, and bend makes curves of them")
+parallel()
+  draws(
+    made(raw"A \link[shift=2]{r} \link[shift=-2]{r} & B"),
+    ((11.0, axis + 2.0), (41.0, axis + 2.0)),
+    ((11.0, axis - 2.0), (41.0, axis - 2.0)),
+  )
+  assertEq(warned(raw"A \arrow[shift=2]{r} & B \arrow[shift=2]{l}"), [])
+  val drawing = made(raw"A \link[F, bend=30]{r} \link[G, bend=-30]{r} & B")
+  val (above, below) = (drawing.labels(1).at.1, drawing.labels(2).at.1)
+  assert(above > axis and below < axis, s"$above $below")
+  assertEq(warned(raw"A \arrow[bend=20]{r} & B \arrow[bend=20]{l}"), [])
+
+@test("an arrow between two arrows goes from the middle of one to that of the other")
+twoCell()
+  val line = linesOf(made(raw"A \link[name=f]{r} \link{f g} & B \\ C \link[name=g]{r} & D"))(1)
+  assert(same(line.0.0, 26.0) and same(line.1.0, 26.0), s"$line")
+  assert(same(line.0.1, 15.0 + axis) and same(line.1.1, axis - 15.0), s"$line")
+
+@test("an arrow between two curves that join the same cells goes straight across, however wide the cells are")
+twoCellUpright()
+  val curves = raw"A \link[bend=35, name=f]{r} \link[bend=-35, name=g]{r}"
+  val line = linesOf(made(s"$curves " + raw"\link{f g} & B C D E F")).last
+  assertNear(line.0.0, line.1.0, 0.01)
+  assert(line.0.1 > axis and line.1.1 < axis, s"$line")
+
+@test("a loop goes from a cell back to it, at the side that is named")
+cellLoops()
+  for (side, across, up) in [("above", 0, 1), ("below", 0, -1), ("left", -1, 0), ("right", 1, 0)]
+    val drawing = made(s"A \\arrow[f, loop=$side]{}")
+    val at = drawing.labels(1).at
+    if across != 0 then assert((at.0 - 3.0) * real(across) > 8.0, s"$side $at")
+    else assert((at.1 - axis) * real(up) > 8.0, s"$side $at")
+
+@test("a corner stands beside its cell on the way to the one across")
+corners()
+  val paths = made(raw"P \corner{dr} & X \\ Y & Z \corner{ul}").shapes.map(_.points)
+  assertEq(paths.length, 2)
+  // the mark is an angle with sides of 6, which point back to the cell
+  val (ax, ay) = paths(0)(0)
+  val (bx, by) = paths(0)(1)
+  val (cx, cy) = paths(0)(2)
+  assert(same(bx - ax, 6.0) and same(ay, by) and same(bx, cx) and same(cy - by, 6.0), s"$paths")
+  assert(bx > 3.0 and by < 13.0, s"$paths")
+  assert(paths(1)(1).0 < 49.0 and paths(1)(1).1 > -7.0, s"$paths")
+
+@test("an arrow has its own color, or that of the settings of all drawings")
+colors()
+  assertEq(made(raw"A \link[color=red]{r} & B").strokes, [tone("red")])
+  assertEq(
+    made(raw"A \link{r} & B", before = raw"\set drawingcolor {navy}").strokes,
+    [tone("navy")],
+  )
+  assertEq(made(raw"A \arrow[color=red]{r} & B").fills, [tone("red")])
+
+@test("it stands in a display, with a number, in a table, in a figure, and in a cell of another")
+places()
+  val drawing = raw"\commutativediagram{A \arrow{r} & B}"
+  for body in [
+    "in a line " + drawing,
+    "$$" + drawing + "$$",
+    raw"\begin{equation}" + drawing + raw"\end{equation}",
+    raw"\begin{tabular}{l|l} a & " + drawing + raw" \\ b & c \end{tabular}",
+    raw"\begin{figure}" + drawing + raw"\caption{One}\end{figure}",
+  ]
+    val found = diagrams(raw"\usepackage{document}\usepackage{diagram}" + body)
+    assertEq(found.length, 1, body)
+    assertEq(found.flatMap(linesOf).length, 1, body)
+  // the letters of a formula are drawn with no text
+  val words = attempted(raw"\usepackage{document}\usepackage{diagram}\begin{equation}"
+    + drawing
+    + raw"\end{equation}").sound.wordsOn(0)
+  val number = words.find(_.text contains "1")
+  assertEq(number.map(found -> same(found.y, words.head.y)), Some(true), s"$words")
+  // the outer one goes on with its own cells and arrows
+  val outer = linesOf(made(s"$drawing \\link{d} & X \\\\ C \\link{r} & D"))
+  assertEq(outer.length, 2)
+
+@test("it is scaled as a whole")
+commutativeScaled()
+  val source = raw"\usepackage{diagram}\setbox one \hbox{\commutativediagram{A \arrow{r} & B}}"
+    + raw"\setbox other \hbox{\commutativediagram[scale=0.5]{A \arrow{r} & B}}"
+    + "\\set r = {wd(\"one\") / wd(\"other\")}"
+  assertNear(attempted(source).sound.value("r").toString.toReal, 2.0, 0.001)
+
+@test("it leaves \\arrow, \\link and \\\\ outside it as they were")
+outside()
+  val found = diagrams(raw"\usepackage{diagram}\diagram{\node{a}{\commutativediagram{A \arrow{r} & B}} \node{b}{x\\y} \arrow{a b}}")
+  assert(found.nonEmpty)
+  assertEq(
+    mistakeIn(raw"\usepackage{diagram}\commutativediagram{A}"
+      + "\n"
+      + raw"\corner{dr}").message contains "corner",
+    true,
+  )
+
+@test("a way that leads out of the grid is said where it is written")
+leadsOut()
+  assertEq(
+    said(raw"A \arrow[f]{rr} & B"),
+    (
+      raw"\arrow: {rr} leads out of the diagram: from column 1 to column 3, and there are 2 columns",
+      first + 2,
+    ),
+  )
+  assertEq(
+    said(raw"A & B \link{u}"),
+    (raw"\link: {u} leads out of the diagram: from row 1 to row 0, and there is 1 row", first + 6),
+  )
+  assertEq(
+    said(raw"A & B \\ C \arrow{dr} & D"),
+    (
+      raw"\arrow: {dr} leads out of the diagram: from row 2 to row 3, and there are 2 rows",
+      first + 11,
+    ),
+  )
+
+@test("a way that is none is said, with what there is")
+wrongWays()
+  val letters = "it has the letters r, l, u and d, as {r} or {ddr}, or the names of two arrows"
+  assertEq(said(raw"A \arrow{x} & B"), (s"\\arrow: unknown way 'x'; $letters", first + 2))
+  assertEq(said(raw"A \arrow{r r r} & B").0, s"\\arrow: unknown way 'r r r'; $letters")
+  val nowhere =
+    raw"\arrow: it has no way to go; {r} is to the next cell, and loop=above back to its own"
+  assertEq(said(raw"A \arrow{} & B").0, nowhere)
+  assertEq(said(raw"A \arrow{rl} & B").0, nowhere)
+  assertEq(
+    said(raw"A \arrow[loop=above]{r} & B").0,
+    raw"\arrow: a loop ends where it begins, and has no way: {}, and not {r}",
+  )
+  assertEq(
+    said(raw"A \arrow[snake]{r} & B").0,
+    raw"\arrow: snake is for a way down and to the left, as {dll}, and not {r}",
+  )
+  assertEq(said(raw"A \corner{r} & B").0, raw"\corner: unknown way 'r'; there are dr, dl, ur, ul")
+
+@test("options that are none, or do not go together, are said at their arrow")
+wrongOptions()
+  for (options, message) in [
+    ("f, line=wavy", raw"\arrow: unknown line 'wavy'; there are solid, dashed, dotted, none"),
+    ("f, heads=two", raw"\arrow: unknown heads 'two'; there are end, start, both"),
+    ("f, side=up", raw"\arrow: unknown side 'up'; there are above, below, left, right, on"),
+    ("f, at=2", raw"\arrow: at is a part of the way, from 0 to 1, and not 2"),
+    ("hook, tail", raw"\arrow: an arrow begins in one way, and not with both hook and tail"),
+    (
+      "hook, heads=both",
+      raw"\arrow: an arrow begins in one way, and not with both hook and heads=both",
+    ),
+    ("hook, double", raw"\arrow: hook is for an arrow of one line, and not for a double one"),
+    (
+      "twoheads, double",
+      raw"\arrow: twoheads is for an arrow of one line, and not for a double one",
+    ),
+    (
+      "twoheads, heads=both",
+      raw"\arrow: twoheads is for an arrow with its head at the end, and not with heads=both",
+    ),
+    (
+      "f, other=g, side=on",
+      raw"\arrow: other is the label on the other side, and with side=on there is none",
+    ),
+    ("f, name={a b}", raw"\arrow: a name is one word, not 'a b'"),
+  ]
+    assertEq(said(s"A \\arrow[$options]{r} & B"), (message, first + 2), options)
+  assertEq(
+    said(raw"A \arrow[loop=up]{} & B").0,
+    raw"\arrow: unknown loop 'up'; there are above, below, left, right",
+  )
+  assert(said(raw"A \arrow[head=two]{r} & B").0 startsWith raw"\arrow: unknown option 'head'")
+  assert(said("A", "gap=3em").0 startsWith raw"\commutativediagram: unknown option 'gap'")
+
+@test("names of arrows that there are not, or are twice, are said")
+wrongNames()
+  assertEq(said(raw"A \arrow{f g} & B").0, raw"\arrow: 'f' names nothing; no arrow has a name")
+  assertEq(
+    said(raw"A \arrow[name=f]{r} \arrow{f g} & B").0,
+    raw"\arrow: 'g' names nothing; there are f",
+  )
+  assertEq(
+    said(raw"A \arrow[name=f]{r} \arrow[name=f, bend=20]{r} & B").0,
+    raw"\arrow: there is an arrow named 'f' already",
+  )
+  assertEq(
+    said(raw"A \arrow[name=f]{r} \link[name=a]{b f} \link[name=b]{a f} & B").0,
+    raw"\link: 'b' is itself between two arrows; write it before this one",
+  )
+
+@test("one with nothing in it, and one that is never ended, are said")
+unended()
+  assertEq(said(""), (raw"\commutativediagram: there is nothing in it", 1))
+  val wrong = mistakeIn("\\usepackage{diagram}\n\\commutativediagram{A \\arrow{r} & B\n")
+  assert(wrong.message contains "never closed", wrong.message)
+  assertEq(wrong.position.fold(0, _.column), first - 1)
+
+@test("two straight arrows between the same cells, and one without room, are warned of")
+warnings()
+  val twice = warned(raw"A \arrow{r} & B \arrow{l}")
+  assertEq(twice.length, 1)
+  assert(twice(0) contains raw"\arrow: there is an arrow between these two cells already", twice(0))
+  assertEq(warned(raw"A \link[x, line=none]{r} \arrow{r} & B"), [])
+  val short = warned(raw"A \arrow{d} \\ B", "rowgap=8")
+  assertEq(short.length, 1)
+  assert(
+    short(0) contains raw"\arrow: there is no room for the one {d} in row 1, column 1; a larger rowgap makes some",
+    short(0),
+  )
